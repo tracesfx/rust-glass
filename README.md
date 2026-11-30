@@ -68,10 +68,16 @@ Only the part of the window that changed is drawn, and an idle window uses no CP
 ### Themes as data
 Widgets ask the theme for the material of their role, such as toolbar, menu or sheet. A theme file in TOML changes only what it names (`toml` feature), and Glass Studio in the showcase exports a theme as Rust or TOML.
 
-### Everything a real app needs
-Keyboard focus, screen readers through [AccessKit](https://accesskit.dev), text fields with undo and input methods, drag and drop, and lists of any length that only lay out the visible rows.
+### Glass in any shape
+Besides rounded rectangles, glass takes the outline of an ellipse, a rounded polygon or star, a path, any built in icon, or a distance field made from an image, an SVG path or text, and every kind fuses with the others.
 
-Widgets: buttons, button groups, split button, slider, stepper, drag value, switch, checkbox, radio button, segmented control, tab bar, text fields, menus, combo box, context menu, color picker, progress bar, gauge, spinner, tooltip, toast, alert, modal, sheet, window, panel, navigation list, settings row, scroll area, drag source, drop zone, reorderable list, collapsing section, table, card, image and link.
+### In your own renderer, the browser or egui
+`GlassRenderer` draws into textures of an app that owns its wgpu device, such as a game, and glass bends the app's own scene. rust-glass builds for the browser with WebGPU (`examples/web`), and the `rust-glass-egui` crate puts glass over an egui interface.
+
+### Everything a real app needs
+Keyboard focus, screen readers through [AccessKit](https://accesskit.dev), text fields with undo and input methods, drag and drop, lists of any length that only lay out the visible rows, image decoding (`image` feature), and settings and window state that persist between runs (`persistence` feature).
+
+Widgets: buttons, button groups, split button, slider, stepper, drag value, switch, checkbox, radio button, segmented control, tab bar, text fields, menus, combo box, context menu, color picker, progress bar, gauge, spinner, tooltip, toast, alert, modal, sheet, window, panel, navigation list, settings row, scroll area, drag source, drop zone, reorderable list, collapsing section, table, card, image, link, navigation bar, toolbar with search, split view with sidebar and inspector, glass container, page control and badges.
 
 ## Learn rust-glass
 
@@ -151,6 +157,7 @@ A renderer that draws egui apps with glass widgets is planned, see the [roadmap]
 
 - Windows: tested by hand on Vulkan and DirectX 12.
 - macOS (Metal) and Linux (Vulkan): every push runs the tests and renders every page in CI. The renders match Windows except for the text, which uses each platform's own font.
+- The browser (WebGPU): `examples/web`, checked in headless Chromium on SwiftShader. Not yet tried on a real GPU in a browser.
 - Screen readers: tested with Windows UI Automation. VoiceOver and Orca have not been tried yet.
 
 Contributions are not open.

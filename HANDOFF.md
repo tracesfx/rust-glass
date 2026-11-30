@@ -2,7 +2,7 @@
 
 Goal from the user: fork rust-glass and implement all eight suggested changes so it can serve as a reusable Liquid Glass UI toolkit for any future app. Subagents and anything in the cloud environment are allowed.
 
-Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (remote `upstream`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `origin`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push origin <branch>`. Never push to `upstream`, which is the upstream author's repo.
+Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (remote `upstream`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `origin`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push origin <branch>`. **As of the 2026-11-30 run, the commits from 4c142e8 back to the rebase (everything listed below as done in that run) could not be pushed: the session's git proxy refused tracesfx/rust-glass with 403 because the repository was not in the session's sources.** They were handed to the user as a git bundle; see "Getting the unpushed work" below. Never push to `upstream`, which is the upstream author's repo.
 
 ## Environment setup (already done in this container, redo in a new one)
 
@@ -13,50 +13,55 @@ sudo apt-get install -y mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx
 - lavapipe (software Vulkan) gives working headless renders: `cargo run --release -p showcase -- --capture DIR` writes a PNG per page. Look at the PNGs with the Read tool.
 - Windowed apps run under `Xvfb :99` with `DISPLAY=:99`. Take screenshots with `xwd -root -silent | convert xwd:- out.png`.
 - Always build with `--release` to share the cache. A clean build takes about 2.5 minutes on 4 cores.
-- CI checks: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS=-D warnings cargo doc -p rust-glass --no-deps`.
+- CI checks (as in `.github/workflows/dev.yml`): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the same with `-p rust-glass --all-features` and with `--no-default-features`, `cargo clippy -p rust-glass -p web --target wasm32-unknown-unknown -- -D warnings`, `cargo test --workspace`, `cargo test -p rust-glass --all-features`, `RUSTDOCFLAGS=-D warnings cargo doc -p rust-glass --no-deps --all-features`.
+- Never share one `CARGO_TARGET_DIR` between two checkouts of the workspace: the path crates get the same artifact names and tests then link the other checkout's rust-glass.
 - Commit trailer:
   ```
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: https://claude.ai/code/session_01Ginn2qiE3kKmGjGEXEFM6h
   ```
 
+## Getting the unpushed work
+
+The 2026-11-30 run committed on a local `glass-kit` that was rebased onto `upstream/dev`, so the fork's `glass-kit` is behind and diverged. The user got `rust-glass-glass-kit.bundle`. To publish it from a machine with access to the fork:
+
+```bash
+git fetch rust-glass-glass-kit.bundle glass-kit:glass-kit-rebased
+git push --force-with-lease origin glass-kit-rebased:glass-kit
+```
+
 ## Status of the eight items
 
-| # | Item | State | Where |
-|---|------|-------|-------|
-| 1 | Embeddable renderer | **Done**, committed (5a687ba) | `glass-kit` |
-| 2 | egui and Bevy integration | Not started (depends on #1) | — |
-| 3 | Themes as data (serde, TOML), Glass Studio export | **Done**, merged | `glass-kit` (330b45e) |
-| 4 | Design tokens (`SurfaceRole`, `Theme::material_for`) | **Done**, merged | `glass-kit` (330b45e) |
-| 5 | Glass in any shape (ellipse, polygon, SDF masks, icon and text) | **Done**, merged | `glass-kit` (ef6e942) |
-| 6 | Web build (WebGPU, wasm32) | Not started (depends on #1) | — |
-| 7 | Components (split view, glass container, badges, page control, concentric corners) | **Done**, merged, re-scoped (toolbar and popover dropped: upstream has them) | `glass-kit` (875bf56) |
-| 8 | Image decoding feature, app helpers (settings and window state persistence) | Not started | — |
+All eight are done on the local `glass-kit` (rebased on `upstream/dev` 1b612fa). Two are first steps with clear next steps.
 
-The WIP branches live in git worktrees under `.claude/worktrees/agent-*`. Each is one commit of uncommitted work saved when its agent was stopped. They may not compile. Review each branch, finish it and verify it, then merge it into `glass-kit`.
+| # | Item | State | Commit |
+|---|------|-------|--------|
+| 1 | Embeddable renderer (`GlassRenderer`) | Done | ae4433d (rebased 5a687ba) |
+| 2 | egui and Bevy | egui: first step done (`rust-glass-egui`, glass over an egui frame). Bevy: not started; Bevy 0.20 is on wgpu 30, so it is possible | 9a9ee8a |
+| 3 | Themes as data (serde, TOML), Glass Studio | Done | 330b45e |
+| 4 | Design tokens (`SurfaceRole`, `Theme::material_for`) | Done | 330b45e |
+| 5 | Glass in any shape | Done | ef6e942 |
+| 6 | Web build (wasm32, WebGPU) | Done, `examples/web` | 4c142e8 |
+| 7 | Components, re-scoped: split view, glass container, page control, badges, concentric corners | Done (upstream has toolbar and popups; the wip toolbar and popover were dropped) | 875bf56 |
+| 8 | `image` feature, `persistence` feature with window state | Done | 7713f2a |
 
-### What #1 added (done and verified)
+### How each was verified (2026-11-30 run)
 
-- `src/embed.rs`: `GlassRenderer::new(device, queue, format)`, `run_ui(ctx, FrameInput, |ctx, info| ..)`, `run_app`, `render(ctx, target_view, w, h)`, `wants_frame`, `stats_pending`, `frame_info`, `invalidate`, `set_full_redraw`, `set_half_resolution`. `FrameInput { size, pixels_per_point, time, events }`.
-- `Context::add_texture(view)`, `replace_texture`, `texture_changed`: app textures used as images, so glass bends a game or 3D scene. Implemented as `ImageSource::{Pixels, Texture}` in `context.rs`, plus `Renderer::sync` / `add_texture_at` / `add_image_at` in `gpu/mod.rs`. Image ids now come only from `Context`.
-- `src/host.rs`: the window host moved out of `app.rs`, behind the default `winit` feature (winit, accesskit_winit and arboard are now optional). Public `WinitInput` (winit events to rust-glass events, plus clipboard) and `cursor_icon`.
-- `Waker::new`, public `Context::set_waker`, `accessibility::from_accesskit_event`, `pub use wgpu`.
-- `tests/embed.rs`: a GPU test drawing glass over an app texture, including `texture_changed`. Passes on lavapipe.
-- `examples/embedded`: a winit and wgpu app with its own shader scene and a glass HUD and tab bar over it. Checked by screenshot under Xvfb.
-- GUIDE section "Inside your own wgpu app", and a CHANGELOG Unreleased entry.
-- Verified: clippy is clean with default features and with `--no-default-features`, the embed test passes, and the guide doc tests pass. **Not yet re-run after the final edits:** the full `cargo test --workspace`, `cargo fmt --check` and `cargo doc -D warnings`, and the before/after capture comparison. The baseline captures were in the scratchpad `cap0` folder; re-render from 92ca11a if that folder is gone.
+- Rebase: all CI checks; captures of every page identical to `upstream/dev` except the timing text on the lab page.
+- Themes: captures of every page identical before and after the move to surface roles; TOML round trips for the new upstream fields; Glass Studio checked by render.
+- Shapes: `examples/showcase/tests/shapes.rs` renders every kind headless (fixed: it painted into an unregistered layer); disc field test fixed (one-sided gradient at the border); `--bench` within budget (+1.7 percent on lavapipe, 3 more allocations per frame).
+- Components: `crates/rust-glass/tests/components.rs` (fixed: split view content margin, page control focus); renders of the new Containers & Layout page, a container split, a dragged split view, badges.
+- Web: `examples/web` built with wasm-bindgen 0.2.130 and run in Playwright's headless Chromium with `--enable-unsafe-webgpu` on SwiftShader. Headless Chromium there cannot show or read a WebGPU canvas and loses its GPU connection once a canvas is presented, so the page has `?capture=N`: it draws offscreen and reads frame N back into `window.__capture`; `examples/web/capture.js` drives it. Renders and clicks (button, segmented control, tab bar) checked by eye.
+- egui: `crates/rust-glass-egui/tests/glass_over_egui.rs` (GPU test, lavapipe), picture checked by eye.
+- image and persistence: tests in `tests/image.rs` and `persist.rs`; window restore and save checked with the showcase under Xvfb (`--quit-after`, `RUST_GLASS_CONFIG_DIR`).
+- The windowed showcase under Xvfb after the host split; the sidebar now scrolls in short windows.
 
-## Important: upstream moved on
+## Next steps
 
-`upstream/dev` has six newer commits than v0.4.0 (as of 2026-11-30 01:05 +0100). They include a navigation bar, a large title and toolbar (measured on iOS 27 Mail), toolbar search, menus that flow out of their control as liquid drops, fonts and platform idiom in the theme, and web and phones on the roadmap. **Next step:** rebase `glass-kit` onto `upstream/dev` (`git fetch upstream dev && git rebase upstream/dev`). Then re-scope #7 to what upstream still lacks, likely the split view or sidebar, the glass container, badges and the page control. Upstream's theme changes may also conflict with #3 and #4.
-
-## Plan for the remaining work
-
-1. Rebase on `upstream/dev`, then re-run the full CI checks and the capture comparison.
-2. Finish and merge `wip/themes-tokens-studio`: an optional `serde` feature, a `toml` feature with `Theme::from_toml/to_toml/load/save`, hex colors, `#[serde(default)]` for partial files, `SurfaceRole` plus a role override table, widgets migrated to roles with no visual change, and Glass Studio in the showcase lab (export Rust and TOML, copy, load).
-3. Finish and merge `wip/sdf-shapes`: new `GlassShape` kinds (ellipse, rounded polygon, mask SDF from alpha, icon or text via zeno), fusing across kinds, no slowdown for rounded rectangles (check with `--bench`), and a shape picker in the lab.
-4. Finish and merge `wip/components`, re-scoped after the rebase.
-5. #6 web: a `wasm32-unknown-unknown` target, async adapter setup (no pollster on web), a canvas host built on `GlassRenderer`, a bundled font (no system fonts on web), and no arboard. Add `examples/web` and verify in headless Chromium (Playwright is pre-installed) with WebGPU enabled.
-6. #2: a `rust-glass-egui` crate (the design is in ROADMAP.md, "egui integration"; check that egui_wgpu's wgpu version matches 30) and a Bevy plugin (check Bevy's wgpu version). If the versions don't match, document that and gate the crate.
-7. #8: an `image` feature with `ctx.load_image(path_or_bytes)`, and app helpers that persist settings and window size and position (behind a feature, for example `persistence` with serde_json in the config directory).
-8. Update the README, ROADMAP, TODO and GUIDE for everything above, then ask the user where to push.
+1. Publish the bundle to the fork (above), and make sure future runs have tracesfx/rust-glass in their sources.
+2. Bevy plugin (`rust-glass-bevy`): `GlassRenderer` with Bevy's `RenderDevice`/`RenderQueue`, the camera target as a texture for glass to bend. Bevy 0.20 / wgpu 30.
+3. egui, step two: glass widgets inside egui's layout with egui drawing over glass (ROADMAP, "egui integration"), and an eframe example.
+4. Web: the showcase itself on a page, clipboard through `navigator.clipboard`, WebGL2 fallback, a check on a real GPU.
+5. `Theme::typography` in theme files and the Rust export.
+6. The 3 extra allocations per frame from glass shapes (TODO.md).
+7. Open items in TODO.md under "Glass Studio", "Glass in any shape" and v0.5.

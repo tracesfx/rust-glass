@@ -56,7 +56,7 @@ Goal: tune the look in a window and take it into code, and reuse one look across
 Goal: usable outside its own window.
 - Renderer usable inside an existing wgpu app
 - egui integration with the same look (below)
-- Web build through WebGPU (WebGL2 as a fallback), and the showcase on a static page on GitHub Pages so users can try it in the browser. The work is in rust-glass: async GPU setup, a clock that works in the browser, no clipboard, trace file or AccessKit adapter on the web, and a bundled font
+- Web build through WebGPU (WebGL2 as a fallback), and the showcase on a static page on GitHub Pages so users can try it in the browser. Done in the fork: rust-glass on wasm32 with WebGPU, a clock that works in the browser, no clipboard or AccessKit adapter on the web, fonts through `Context::with_fonts`, and `examples/web`. Still to do: WebGL2, the showcase itself on a page
 - Touch gestures with momentum, and tilt from device sensors
 - Screen readers checked with VoiceOver and Orca
 
