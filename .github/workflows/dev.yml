@@ -23,6 +23,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy -p rust-glass --all-targets --all-features --locked -- -D warnings
       - run: cargo clippy -p rust-glass --no-default-features --locked -- -D warnings
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo clippy -p rust-glass -p web --target wasm32-unknown-unknown --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo test -p rust-glass --all-features --locked
       - run: cargo doc -p rust-glass --no-deps --all-features --locked

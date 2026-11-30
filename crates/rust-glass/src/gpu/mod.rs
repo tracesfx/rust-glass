@@ -41,6 +41,9 @@ const HALF_MIN: f32 = 64.0;
 const HALF_SHAPE: u32 = 6;
 
 /// Device and queue, shared by all windows.
+// The window host and the headless renderer make their own device; on the
+// web the app does, through `GlassRenderer`.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub struct Gpu {
     // Kept for as long as the device and its surfaces live.
     #[allow(dead_code)]
@@ -50,6 +53,7 @@ pub struct Gpu {
     pub queue: wgpu::Queue,
 }
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 impl Gpu {
     pub fn instance() -> wgpu::Instance {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -60,6 +64,7 @@ impl Gpu {
         wgpu::Instance::new(desc.with_env())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(
         instance: wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
@@ -172,13 +177,13 @@ struct AutoQuality {
     under: u32,
     /// Timed frames still to be skipped after the window was idle.
     warm: u32,
-    last: Option<std::time::Instant>,
+    last: Option<crate::time::Instant>,
 }
 
 impl AutoQuality {
     /// Notes that a frame is drawn at `now`. After a pause the next timed
     /// frames are left out while the GPU clocks up.
-    fn frame(&mut self, now: std::time::Instant) {
+    fn frame(&mut self, now: crate::time::Instant) {
         if self.last.is_none_or(|t| now.duration_since(t) > AUTO_IDLE) {
             self.warm = AUTO_WARM;
             self.over = 0;
@@ -857,6 +862,7 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub fn new(gpu: &Gpu, output: wgpu::TextureFormat) -> Self {
         Self::with_device(&gpu.device, &gpu.queue, output)
     }
@@ -1745,7 +1751,7 @@ impl Renderer {
 
     pub fn render(&mut self, data: &DrawData, target: &wgpu::TextureView, w: u32, h: u32) {
         self.set_quality(data.quality);
-        self.auto.frame(std::time::Instant::now());
+        self.auto.frame(crate::time::Instant::now());
         self.ensure_targets(w, h);
         let (dev, q) = (self.device.clone(), self.queue.clone());
         let tex = self.targets.as_ref().unwrap().tex;
@@ -2308,7 +2314,7 @@ mod tests {
         // The first frames after a pause take twice as long while the GPU
         // clocks up. They must not step down, but slow frames after them do.
         let mut q = AutoQuality::default();
-        let start = std::time::Instant::now();
+        let start = crate::time::Instant::now();
         let slow = Quality::AUTO_BUDGET_MS * 1.8;
         for i in 0..AUTO_WARM {
             q.frame(start + std::time::Duration::from_millis(16 * i as u64));

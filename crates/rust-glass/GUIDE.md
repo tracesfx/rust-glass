@@ -19,6 +19,7 @@ How to build an app with rust-glass. Every Rust block on this page is compiled b
 - [Accessibility](#accessibility)
 - [Testing without a window](#testing-without-a-window)
 - [Inside your own wgpu app](#inside-your-own-wgpu-app)
+- [In the browser](#in-the-browser)
 - [Common problems](#common-problems)
 
 ## Set up a project
@@ -1046,6 +1047,17 @@ What to know:
 - Without the window host, build with `default-features = false`. That leaves out winit, its AccessKit adapter and the clipboard crate.
 
 [examples/embedded](https://github.com/MasterKPG/rust-glass/blob/main/examples/embedded/src/main.rs) is a whole app: its own window, event loop and animated shader, with glass panels and a tab bar over it. Run it with `cargo run --release -p embedded`.
+
+## In the browser
+
+rust-glass runs on `wasm32-unknown-unknown` with WebGPU, through `GlassRenderer`. The window host `run` is native only, so a web app sets up its canvas and GPU itself, as in the previous section, with these differences:
+
+- Adapter and device come from `await`, not `pollster`: start the app with `wasm_bindgen_futures::spawn_local` and fill in the renderer when the device arrives.
+- The browser has no system fonts. Make the context with `Context::with_fonts(vec![regular, bold])` with the bytes of your font files; text needs at least one font, and shaping text without one panics.
+- With the default `winit` feature, `WinitInput` and `cursor_icon` work on a winit canvas as on the desktop. There is no clipboard crate on the web: `WinitInput::copy_text` does nothing and paste comes from the browser's paste event, which is yours to handle.
+- Keep the `wgpu::Instance` as long as the device, and do not drop textures that a queued copy still reads: on WebGPU a dropped texture is destroyed at once.
+
+[examples/web](https://github.com/MasterKPG/rust-glass/blob/main/examples/web/src/lib.rs) is a whole page: a canvas that fills the window, glass panels, a glass star and a tab bar over a moving backdrop. Build it with `examples/web/build.sh` (it needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` at the version in `Cargo.lock`), serve `examples/web` over HTTP and open it in a browser with WebGPU.
 
 ## Common problems
 

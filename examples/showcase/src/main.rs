@@ -123,12 +123,22 @@ impl Showcase {
     fn sidebar(&mut self, ctx: &mut Context, rect: Rect) {
         Panel::new("sidebar", rect).role(SurfaceRole::Sidebar).corner(26.0).padding(12.0).show(ctx, |ui| {
             ui.padded(vec2(8.0, 4.0), |ui| ui.subheading("rust-glass"));
-            let mut index = self.page as usize;
-            if nav_list(ui, &mut index, &Page::NAVIGATION) {
-                self.page = Page::ALL[index];
-            }
             let footer =
                 Rect { min: vec2(ui.max_rect.min.x, ui.max_rect.max.y - 146.0), max: ui.max_rect.max };
+            // The pages scroll when the window is too short for all of them.
+            let top = ui.next_pos().y - ui.spacing;
+            let pages =
+                Rect { min: vec2(ui.max_rect.min.x, top), max: vec2(ui.max_rect.max.x, footer.min.y - 4.0) };
+            let mut index = self.page as usize;
+            let picked = ui.in_rect("pages", pages, |ui| {
+                ScrollArea::new()
+                    .id("sidebar pages")
+                    .fade(0.0, 18.0)
+                    .show(ui, |ui| nav_list(ui, &mut index, &Page::NAVIGATION))
+            });
+            if picked {
+                self.page = Page::ALL[index];
+            }
             ui.in_rect("footer", footer, |ui| {
                 ui.spacing = 6.0;
                 ui.separator();

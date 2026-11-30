@@ -260,9 +260,30 @@ impl Default for TextEngine {
 
 impl TextEngine {
     /// Loads the system fonts and picks the interface font of the platform.
+    /// In the browser there are no system fonts: use [`Self::with_fonts`].
     pub fn new() -> Self {
+        Self::with_fonts(Vec::new())
+    }
+
+    /// Loads the system fonts and the font files in `fonts`. The interface
+    /// and monospace fonts are those of the platform if it has them, or else
+    /// the first of `fonts` of each kind. In the browser, where there are no
+    /// system fonts, text needs at least one font here: shaping text without
+    /// any font panics.
+    pub fn with_fonts(fonts: Vec<Vec<u8>>) -> Self {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
+        let system = db.len();
+        for f in fonts {
+            db.load_font_data(f);
+        }
+        // Families of the given fonts, interface fonts first, as fallbacks.
+        let given: Vec<(String, bool)> = db
+            .faces()
+            .skip(system)
+            .filter_map(|f| f.families.first().map(|n| (n.0.clone(), f.monospaced)))
+            .collect();
+        let first = |mono: bool| given.iter().find(|g| g.1 == mono).map(|g| g.0.clone());
         let has =
             |db: &fontdb::Database, name: &str| db.faces().any(|f| f.families.iter().any(|x| x.0 == name));
         let pick =
@@ -282,11 +303,13 @@ impl TextEngine {
                 "Arial",
             ],
         )
+        .or_else(|| first(false))
         .unwrap_or_else(|| "sans-serif".into());
         let mono = pick(
             &db,
             &["SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Menlo", "DejaVu Sans Mono"],
         )
+        .or_else(|| first(true))
         .unwrap_or_else(|| "monospace".into());
         let mut fonts = FontSystem::new_with_locale_and_db("en-US".into(), db);
         let buffer = Buffer::new(&mut fonts, Metrics::new(16.0, 20.0));
@@ -312,9 +335,29 @@ impl TextEngine {
         }
     }
 
-    /// Adds a font file. Its family becomes available by name.
+    /// Adds a font file. Its family becomes available by name, and it
+    /// becomes the interface font ([`Self::sans`]), or the monospace font
+    /// ([`Self::mono`]) if it is monospaced, when no font of that family is
+    /// loaded. In the browser there are no system fonts, so the first font
+    /// added is the one text uses.
     pub fn add_font(&mut self, bytes: Vec<u8>) {
-        self.fonts.db_mut().load_font_data(bytes);
+        let db = self.fonts.db_mut();
+        let before = db.len();
+        db.load_font_data(bytes);
+        let has =
+            |db: &fontdb::Database, name: &str| db.faces().any(|f| f.families.iter().any(|x| x.0 == name));
+        let added: Vec<(String, bool)> = db
+            .faces()
+            .skip(before)
+            .filter_map(|f| f.families.first().map(|n| (n.0.clone(), f.monospaced)))
+            .collect();
+        for (family, mono) in added {
+            if mono && !has(db, &self.mono) {
+                self.mono = family;
+            } else if !mono && !has(db, &self.sans) {
+                self.sans = family;
+            }
+        }
         self.layouts.clear();
     }
 
@@ -629,5 +672,19 @@ mod tests {
         let a = t.layout("same", &TextStyle::new(14.0));
         let b = t.layout("same", &TextStyle::new(14.0));
         assert!(Rc::ptr_eq(&a, &b));
+    }
+
+    #[test]
+    fn added_fonts_stand_in_for_missing_families() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/web/fonts/DejaVuSans.ttf");
+        let Ok(bytes) = std::fs::read(path) else { return };
+        // As in the browser: the interface font is a family nobody loaded.
+        let mut t = TextEngine::new();
+        t.sans = "No Such Family".into();
+        t.add_font(bytes.clone());
+        assert_eq!(t.sans, "DejaVu Sans");
+        // A family that is there stays.
+        let before = TextEngine::with_fonts(vec![bytes]);
+        assert!(before.fonts.db().faces().any(|f| f.families.iter().any(|x| x.0 == "DejaVu Sans")));
     }
 }

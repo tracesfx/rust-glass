@@ -43,8 +43,9 @@ pub mod context;
 pub mod embed;
 pub mod geometry;
 pub(crate) mod gpu;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod headless;
-#[cfg(feature = "winit")]
+#[cfg(all(feature = "winit", not(target_arch = "wasm32")))]
 mod host;
 pub mod icon;
 pub mod input;
@@ -55,8 +56,11 @@ pub(crate) mod sdf;
 pub mod text;
 pub mod theme;
 mod theme_io;
+pub(crate) mod time;
 pub mod ui;
 pub mod widgets;
+#[cfg(feature = "winit")]
+mod winit_input;
 
 /// How to build an app with rust-glass, with examples for every part of the
 /// API.
@@ -68,8 +72,8 @@ pub use color::Color;
 pub use context::{Context, Cursor, HostCommand, Id, Order, Response, Sense, Waker};
 pub use embed::{FrameInput, GlassRenderer};
 pub use geometry::{Rect, Vec2, rect, vec2};
-#[cfg(feature = "winit")]
-pub use host::{Options, WindowIcon, WinitInput, cursor_icon, run};
+#[cfg(all(feature = "winit", not(target_arch = "wasm32")))]
+pub use host::{Options, WindowIcon, run};
 pub use icon::Icon;
 pub use material::{Corner, Glass, GlassMask, GlassShape, Material, ShapeKind};
 pub use paint::{ImageId, Painter};
@@ -80,6 +84,8 @@ pub use wgpu;
 /// The windowing library rust-glass runs on, for [`App::window_created`].
 #[cfg(feature = "winit")]
 pub use winit;
+#[cfg(feature = "winit")]
+pub use winit_input::{WinitInput, cursor_icon};
 
 /// Everything an app usually needs: `use rust_glass::prelude::*;`
 pub mod prelude {
@@ -113,6 +119,6 @@ pub mod prelude {
         ImageId, Material, Order, Platform, Quality, Rect, Response, Sense, Surface, SurfaceRole, Theme,
         Typography, Ui, Vec2, Widget, rect, vec2,
     };
-    #[cfg(feature = "winit")]
+    #[cfg(all(feature = "winit", not(target_arch = "wasm32")))]
     pub use crate::{Options, run};
 }

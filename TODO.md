@@ -70,7 +70,11 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 - [ ] macOS 27 recordings at 60 fps and full size screenshots: toolbars, sidebar, split views, sheets, alerts, popovers, menus, pickers, tables, scrolling under the toolbar, inactive windows
 
 ## Next
-- [ ] Web build of the showcase on a static page (GitHub Pages). wgpu runs on wasm32 through WebGPU (WebGL2 with the `webgl` feature) and winit draws into a canvas. To do in rust-glass: async adapter and device setup instead of `pollster`, `web-time` instead of `std::time::Instant`, no clipboard, trace file or AccessKit adapter on the web, a bundled font since the browser has no system fonts, then a wasm-bindgen build with an `index.html`
+- [x] Web build (fork, 2026-11-30): rust-glass on wasm32 with WebGPU through `GlassRenderer`, `examples/web`, fonts through `Context::with_fonts`
+- [ ] The showcase itself on the web, on a static page (GitHub Pages): it needs its pages without `run`, the `image` crate without files, and a font
+- [ ] Clipboard on the web: copy through `navigator.clipboard`, paste from the browser's paste event
+- [ ] AccessKit on the web (no adapter for winit's canvas yet)
+- [ ] Check `examples/web` in a browser with a real GPU; headless Chromium here renders it on SwiftShader, and only offscreen (`?capture`), since presenting a WebGPU canvas there loses the GPU connection
 - [ ] Try the accessibility tree with VoiceOver on macOS (needs a Mac)
 - [ ] Try the accessibility tree with Orca on Linux (needs a Linux desktop)
 - [ ] Touch gestures with momentum

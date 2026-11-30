@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rust-glass on the web</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1d1d22; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+    #message { position: fixed; inset: 0; display: none; place-items: center; padding: 24px;
+      color: #eee; font: 16px system-ui, sans-serif; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="message"></div>
+  <script type="module">
+    import init from "./pkg/web.js";
+    const show = (text) => {
+      const m = document.getElementById("message");
+      m.textContent = text;
+      m.style.display = "grid";
+    };
+    if (!navigator.gpu) {
+      show("This page needs a browser with WebGPU.");
+    } else {
+      init().catch((e) => show("rust-glass could not start: " + e));
+    }
+  </script>
+</body>
+</html>

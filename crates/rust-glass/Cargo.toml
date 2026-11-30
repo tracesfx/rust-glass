@@ -13,9 +13,9 @@ categories = ["gui", "graphics"]
 
 [features]
 default = ["winit"]
-# The window host: `run`, `Options` and `WinitInput`. Leave it out with
-# `default-features = false` to draw only into textures of your own app
-# through `GlassRenderer`.
+# The window host (`run`, `Options`, native only) and `WinitInput`. Leave it
+# out with `default-features = false` to draw only into textures of your own
+# app through `GlassRenderer`.
 winit = ["dep:winit", "dep:accesskit_winit", "dep:arboard"]
 # Serialize and Deserialize for colors, geometry, materials and themes.
 serde = ["dep:serde"]
@@ -26,16 +26,25 @@ toml = ["serde", "dep:toml"]
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "wgsl"] }
 winit = { version = "0.30.13", optional = true }
 accesskit = "0.25.2"
-accesskit_winit = { version = "0.34.2", optional = true }
 cosmic-text = "0.19"
 zeno = "0.3.3"
 bytemuck = { version = "1.25", features = ["derive"] }
-pollster = "1"
-arboard = { version = "3", default-features = false, optional = true }
 unicode-segmentation = "1"
 log = "0.4"
 serde = { version = "1", features = ["derive"], optional = true }
 toml = { version = "1", optional = true }
+
+# The window host and the clipboard are native only; on the web the
+# `winit` feature gives `WinitInput` and `cursor_icon`.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "1"
+accesskit_winit = { version = "0.34.2", optional = true }
+arboard = { version = "3", default-features = false, optional = true }
+
+# WebGPU in the browser, and a clock that works there.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "webgpu"] }
+web-time = "1"
 
 [dev-dependencies]
 pollster = "1"

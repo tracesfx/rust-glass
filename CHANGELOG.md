@@ -53,6 +53,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - Concentric corners: `Corner::concentric(outer, padding)`, `Corner::inset`, and `Ui::concentric_corner`, which panels, cards, glass panels and split view columns set for their content. `Button::concentric` takes it.
 - `Role::Toolbar`, `Role::Dialog` and `Role::Splitter` for screen readers.
 - A Containers & Layout page in the showcase.
+- rust-glass builds for `wasm32-unknown-unknown` and draws with WebGPU in the browser through `GlassRenderer`. `examples/web` is a page with glass panels, controls, a glass star and a tab bar over a moving backdrop, built with `examples/web/build.sh` and checked in headless Chromium.
+- `Context::with_fonts` and `TextEngine::with_fonts` load font files before any text is shaped, for the browser, which has no system fonts. `TextEngine::add_font` makes a font the interface or monospace font when no font of that family is loaded.
 
 ### Changed
 - Breaking: `alert` lays out its buttons in `Theme::button_order`. On Windows the primary button comes first, as in WinUI dialogs; on macOS and Linux it stays last, as in Apple's and GNOME's guidelines. The returned index still points into the list passed in, which runs from the cancel button to the primary one.
@@ -78,6 +80,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - Breaking: `Theme` has a new field, `roles`, so a theme built field by field needs `..Theme::default()`.
 - Built-in widgets ask the theme for the material of their role instead of reading `regular`, `clear`, `thick`, `lens`, `blob` and `blob_labels` directly. With no overrides they look the same as before, pixel for pixel in every showcase capture.
 - `GlassShape` has a `kind` field and is `Clone` but no longer `Copy`, as polygons keep their points in an `Arc`. `GlassShape::new` makes the same rounded rectangles as before, and they draw exactly as fast.
+- `WinitInput` and `cursor_icon` moved out of the window host and build on the web too; `run`, `Options` and `WindowIcon` exist only on native targets. The clipboard crate, the AccessKit adapter for winit and `pollster` are native only. Timing uses `web-time` in the browser.
+- The showcase sidebar scrolls its pages when the window is too short for all of them.
 
 ### Fixed
 - A control in a `SettingsRow` that sizes itself to the room it gets, such as a segmented control with a width, takes its full width from the first frame instead of staying squeezed.

@@ -371,11 +371,22 @@ impl Default for Context {
 impl Context {
     /// Creates the state of a window with the default theme.
     pub fn new() -> Self {
+        Self::with_text(TextEngine::new())
+    }
+
+    /// Makes a context whose text engine also loads the font files in
+    /// `fonts`; see [`TextEngine::with_fonts`]. In the browser, where there
+    /// are no system fonts, this is how text gets a font.
+    pub fn with_fonts(fonts: Vec<Vec<u8>>) -> Self {
+        Self::with_text(TextEngine::with_fonts(fonts))
+    }
+
+    fn with_text(text: TextEngine) -> Self {
         Self {
             input: Input::new(),
             theme: Theme::default(),
             paint: Paint::default(),
-            text: TextEngine::new(),
+            text,
             time: 0.0,
             dt: 0.0,
             frame: 0,

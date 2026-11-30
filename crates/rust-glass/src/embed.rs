@@ -96,21 +96,11 @@ impl std::fmt::Debug for GlassRenderer {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn now() -> Option<std::time::Instant> {
-    Some(std::time::Instant::now())
+fn now() -> Option<crate::time::Instant> {
+    Some(crate::time::Instant::now())
 }
-#[cfg(target_arch = "wasm32")]
-fn now() -> Option<()> {
-    None
-}
-#[cfg(not(target_arch = "wasm32"))]
-fn elapsed_ms(t: Option<std::time::Instant>) -> f32 {
+fn elapsed_ms(t: Option<crate::time::Instant>) -> f32 {
     t.map_or(0.0, |t| t.elapsed().as_secs_f32() * 1000.0)
-}
-#[cfg(target_arch = "wasm32")]
-fn elapsed_ms(_: Option<()>) -> f32 {
-    0.0
 }
 
 impl GlassRenderer {
