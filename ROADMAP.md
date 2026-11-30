@@ -83,5 +83,7 @@ egui draws everything in one render pass. Glass has to sample what is already dr
 
 A first spike checks two risks. egui_wgpu pins its own wgpu version, so the renderer may have to follow egui's wgpu releases. And egui expects a single pass, so the custom renderer has to be a drop-in replacement for the wgpu backend of eframe.
 
+Status (fork, 2026-11-30): egui-wgpu 0.37 is on wgpu 30, the same as rust-glass. The `rust-glass-egui` crate does a simpler first step: `EguiGlass` renders egui into a texture with `egui_wgpu` and draws rust-glass glass over it, so glass bends egui content but egui never draws over glass. Steps 1 to 4 above are still to do.
+
 ## Not planned
 - A software renderer.

@@ -20,6 +20,7 @@ How to build an app with rust-glass. Every Rust block on this page is compiled b
 - [Testing without a window](#testing-without-a-window)
 - [Inside your own wgpu app](#inside-your-own-wgpu-app)
 - [In the browser](#in-the-browser)
+- [With egui](#with-egui)
 - [Common problems](#common-problems)
 
 ## Set up a project
@@ -1058,6 +1059,21 @@ rust-glass runs on `wasm32-unknown-unknown` with WebGPU, through `GlassRenderer`
 - Keep the `wgpu::Instance` as long as the device, and do not drop textures that a queued copy still reads: on WebGPU a dropped texture is destroyed at once.
 
 [examples/web](https://github.com/MasterKPG/rust-glass/blob/main/examples/web/src/lib.rs) is a whole page: a canvas that fills the window, glass panels, a glass star and a tab bar over a moving backdrop. Build it with `examples/web/build.sh` (it needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` at the version in `Cargo.lock`), serve `examples/web` over HTTP and open it in a browser with WebGPU.
+
+## With egui
+
+The `rust-glass-egui` crate puts glass over an egui interface. egui draws in one pass and glass has to see what is below it, so `EguiGlass` draws egui into a texture first, through `egui_wgpu`, and rust-glass draws that texture as its backdrop with glass over it:
+
+```rust,ignore
+let mut eg = rust_glass_egui::EguiGlass::new(&device, &queue, format);
+// Each frame, after running egui and tessellating its output:
+eg.run(&device, FrameInput::new(size, ppp, time, &glass_events), |ctx, _| {
+    TabBar::new(&mut tab, &tabs).show_at(ctx, Id::new("tabs"), center);
+});
+eg.render(&device, &queue, &paint_jobs, &textures_delta, ppp, &target_view, width, height);
+```
+
+Give rust-glass every event, and egui only pointer events while `eg.wants_pointer()` is `false`, so a click on glass does not reach the egui widget below it. egui-wgpu 0.37 uses wgpu 30, as rust-glass does; the two have to agree on the wgpu version. For now egui is always below the glass: glass widgets inside egui's layout, with egui content over glass, are the next step in the roadmap.
 
 ## Common problems
 

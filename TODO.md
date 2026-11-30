@@ -110,7 +110,10 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 ## Backlog
 - [ ] Drag and drop between windows and to other apps
 - [ ] Image tests against stored reference renders
-- [ ] egui integration (the approach is in the roadmap)
+- [x] egui, first step (fork, 2026-11-30): `rust-glass-egui` with `EguiGlass`, egui drawn into a texture with glass over it
+- [ ] egui, next step: glass widgets inside egui's layout with egui drawing over glass, through a renderer that takes egui's paint jobs in order (see the roadmap)
+- [ ] An eframe example (eframe 0.37 is on wgpu 30 too)
+- [ ] Bevy plugin: Bevy 0.20 (`bevy_render` 0.20.1) is on wgpu 30, so `GlassRenderer` can draw with Bevy's `RenderDevice` and `RenderQueue` into a camera's target, with the 3D scene added as a texture for glass to bend. Not started
 
 ## Done (recent)
 - [x] Glass in any shape (2026-11-30): ellipses, rounded polygons, stars, paths, icons and distance field masks from alpha images, SVG paths and text, fused with each other; a shape picker in Glass Studio; a headless test that each kind bends only inside its outline

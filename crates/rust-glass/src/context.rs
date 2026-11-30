@@ -958,6 +958,17 @@ impl Context {
             self.focus_seen = true;
         }
     }
+    /// Returns `true` when the pointer is over something of the UI that
+    /// takes input, or a press that started on it is still held. A host that
+    /// shares the window with another UI, such as egui, sends pointer input
+    /// only to rust-glass while this is `true`.
+    pub fn wants_pointer(&self) -> bool {
+        self.hovered.is_some() || self.active.is_some() || self.drag.is_some()
+    }
+    /// Returns `true` when a widget has the keyboard focus.
+    pub fn wants_keyboard(&self) -> bool {
+        self.focus.is_some()
+    }
     /// Gives keyboard focus to `id`, or takes it away with `None`.
     pub fn set_focus(&mut self, id: Option<Id>) {
         self.focus = id;

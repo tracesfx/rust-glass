@@ -1,0 +1,21 @@
+[package]
+name = "rust-glass-egui"
+description = "Liquid Glass from rust-glass over an egui interface, on wgpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["gui", "glass", "egui", "wgpu"]
+categories = ["gui", "graphics"]
+
+# egui-wgpu 0.37 is on wgpu 30, the version rust-glass uses. A newer egui on
+# another wgpu needs a matching rust-glass.
+[dependencies]
+rust-glass = { path = "../rust-glass", version = "0.4.0", default-features = false }
+egui = { version = "0.37", default-features = false }
+egui-wgpu = { version = "0.37", default-features = false }
+
+[dev-dependencies]
+pollster = "1"
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }

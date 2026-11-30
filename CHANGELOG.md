@@ -55,6 +55,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - A Containers & Layout page in the showcase.
 - rust-glass builds for `wasm32-unknown-unknown` and draws with WebGPU in the browser through `GlassRenderer`. `examples/web` is a page with glass panels, controls, a glass star and a tab bar over a moving backdrop, built with `examples/web/build.sh` and checked in headless Chromium.
 - `Context::with_fonts` and `TextEngine::with_fonts` load font files before any text is shaped, for the browser, which has no system fonts. `TextEngine::add_font` makes a font the interface or monospace font when no font of that family is loaded.
+- A `rust-glass-egui` crate: `EguiGlass` draws an egui frame through `egui_wgpu` into a texture and rust-glass glass over it, so glass bends and adapts to egui widgets. `wants_pointer` and `wants_keyboard` say which input belongs to the glass. A GPU test checks that glass changes the egui picture only inside its outline.
+- `Context::wants_pointer` and `Context::wants_keyboard`, for hosts that share a window with another UI.
 
 ### Changed
 - Breaking: `alert` lays out its buttons in `Theme::button_order`. On Windows the primary button comes first, as in WinUI dialogs; on macOS and Linux it stays last, as in Apple's and GNOME's guidelines. The returned index still points into the list passed in, which runs from the cancel button to the primary one.
