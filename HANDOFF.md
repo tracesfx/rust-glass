@@ -2,7 +2,7 @@
 
 Goal from the user: fork rust-glass and implement all eight suggested changes so it can serve as a reusable Liquid Glass UI toolkit for any future app. Subagents and anything in the cloud environment are allowed.
 
-Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (upstream, remote `origin`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `fork`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push fork <branch>`. Never push to `origin`, which is the upstream author's repo.
+Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (remote `upstream`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `origin`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push origin <branch>`. Never push to `upstream`, which is the upstream author's repo.
 
 ## Environment setup (already done in this container, redo in a new one)
 
@@ -48,11 +48,11 @@ The WIP branches live in git worktrees under `.claude/worktrees/agent-*`. Each i
 
 ## Important: upstream moved on
 
-`origin/dev` has six newer commits than v0.4.0 (as of 2026-11-30 01:05 +0100). They include a navigation bar, a large title and toolbar (measured on iOS 27 Mail), toolbar search, menus that flow out of their control as liquid drops, fonts and platform idiom in the theme, and web and phones on the roadmap. **Next step:** rebase `glass-kit` onto `origin/dev` (`git fetch origin dev && git rebase origin/dev`). Then re-scope #7 to what upstream still lacks, likely the split view or sidebar, the glass container, badges and the page control. Upstream's theme changes may also conflict with #3 and #4.
+`upstream/dev` has six newer commits than v0.4.0 (as of 2026-11-30 01:05 +0100). They include a navigation bar, a large title and toolbar (measured on iOS 27 Mail), toolbar search, menus that flow out of their control as liquid drops, fonts and platform idiom in the theme, and web and phones on the roadmap. **Next step:** rebase `glass-kit` onto `origin/dev` (`git fetch upstream dev && git rebase upstream/dev`). Then re-scope #7 to what upstream still lacks, likely the split view or sidebar, the glass container, badges and the page control. Upstream's theme changes may also conflict with #3 and #4.
 
 ## Plan for the remaining work
 
-1. Rebase on `origin/dev`, then re-run the full CI checks and the capture comparison.
+1. Rebase on `upstream/dev`, then re-run the full CI checks and the capture comparison.
 2. Finish and merge `wip/themes-tokens-studio`: an optional `serde` feature, a `toml` feature with `Theme::from_toml/to_toml/load/save`, hex colors, `#[serde(default)]` for partial files, `SurfaceRole` plus a role override table, widgets migrated to roles with no visual change, and Glass Studio in the showcase lab (export Rust and TOML, copy, load).
 3. Finish and merge `wip/sdf-shapes`: new `GlassShape` kinds (ellipse, rounded polygon, mask SDF from alpha, icon or text via zeno), fusing across kinds, no slowdown for rounded rectangles (check with `--bench`), and a shape picker in the lab.
 4. Finish and merge `wip/components`, re-scoped after the rebase.
