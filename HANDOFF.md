@@ -26,11 +26,11 @@ sudo apt-get install -y mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx
 |---|------|-------|-------|
 | 1 | Embeddable renderer | **Done**, committed (5a687ba) | `glass-kit` |
 | 2 | egui and Bevy integration | Not started (depends on #1) | — |
-| 3 | Themes as data (serde, TOML), Glass Studio export | WIP, stopped midway, unverified | branch `wip/themes-tokens-studio` (6a9de05) |
-| 4 | Design tokens (`SurfaceRole`, `Theme::material_for`) | WIP, same branch as #3 | `wip/themes-tokens-studio` |
-| 5 | Glass in any shape (ellipse, polygon, SDF masks, icon and text) | WIP, stopped midway, unverified | branch `wip/sdf-shapes` (eb074c5) |
+| 3 | Themes as data (serde, TOML), Glass Studio export | **Done**, merged | `glass-kit` (330b45e) |
+| 4 | Design tokens (`SurfaceRole`, `Theme::material_for`) | **Done**, merged | `glass-kit` (330b45e) |
+| 5 | Glass in any shape (ellipse, polygon, SDF masks, icon and text) | **Done**, merged | `glass-kit` (ef6e942) |
 | 6 | Web build (WebGPU, wasm32) | Not started (depends on #1) | — |
-| 7 | Components (toolbar, popover, split view, glass container, badges, page control) | WIP, stopped midway, unverified | branch `wip/components` (1058497) |
+| 7 | Components (split view, glass container, badges, page control, concentric corners) | **Done**, merged, re-scoped (toolbar and popover dropped: upstream has them) | `glass-kit` (875bf56) |
 | 8 | Image decoding feature, app helpers (settings and window state persistence) | Not started | — |
 
 The WIP branches live in git worktrees under `.claude/worktrees/agent-*`. Each is one commit of uncommitted work saved when its agent was stopped. They may not compile. Review each branch, finish it and verify it, then merge it into `glass-kit`.
