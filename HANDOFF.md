@@ -48,7 +48,7 @@ The WIP branches live in git worktrees under `.claude/worktrees/agent-*`. Each i
 
 ## Important: upstream moved on
 
-`upstream/dev` has six newer commits than v0.4.0 (as of 2026-11-30 01:05 +0100). They include a navigation bar, a large title and toolbar (measured on iOS 27 Mail), toolbar search, menus that flow out of their control as liquid drops, fonts and platform idiom in the theme, and web and phones on the roadmap. **Next step:** rebase `glass-kit` onto `origin/dev` (`git fetch upstream dev && git rebase upstream/dev`). Then re-scope #7 to what upstream still lacks, likely the split view or sidebar, the glass container, badges and the page control. Upstream's theme changes may also conflict with #3 and #4.
+`upstream/dev` has six newer commits than v0.4.0 (as of 2026-11-30 01:05 +0100). They include a navigation bar, a large title and toolbar (measured on iOS 27 Mail), toolbar search, menus that flow out of their control as liquid drops, fonts and platform idiom in the theme, and web and phones on the roadmap. **Next step:** rebase `glass-kit` onto `upstream/dev` (`git fetch upstream dev && git rebase upstream/dev`). Then re-scope #7 to what upstream still lacks, likely the split view or sidebar, the glass container, badges and the page control. Upstream's theme changes may also conflict with #3 and #4.
 
 ## Plan for the remaining work
 
