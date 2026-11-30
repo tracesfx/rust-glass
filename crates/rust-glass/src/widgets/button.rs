@@ -59,6 +59,8 @@ pub struct Button<'a> {
     width: Option<f32>,
     selected: bool,
     id: Option<Id>,
+    badge: Option<&'a str>,
+    concentric: bool,
 }
 
 impl<'a> Button<'a> {
@@ -74,6 +76,8 @@ impl<'a> Button<'a> {
             width: None,
             selected: false,
             id: None,
+            badge: None,
+            concentric: false,
         }
     }
     /// Round button with only an icon.
@@ -144,6 +148,19 @@ impl<'a> Button<'a> {
         self.id = Some(id);
         self
     }
+    /// Shows a small red badge with `text`, such as a count, at the top
+    /// right. An empty text shows a dot. Screen readers read it as the value.
+    pub fn badge(mut self, text: &'a str) -> Self {
+        self.badge = Some(text);
+        self
+    }
+    /// Takes the corners of the surrounding container, inset by its padding
+    /// ([`Ui::concentric_corner`]). Outside a container the corners set with
+    /// [`Self::corner`] apply.
+    pub fn concentric(mut self) -> Self {
+        self.concentric = true;
+        self
+    }
 
     fn metrics(&self, ctx: &Context) -> (f32, f32, f32, f32) {
         let h = ctx.theme.control_height;
@@ -156,7 +173,10 @@ impl<'a> Button<'a> {
 }
 
 impl Widget for Button<'_> {
-    fn ui(self, ui: &mut Ui) -> Response {
+    fn ui(mut self, ui: &mut Ui) -> Response {
+        if self.concentric {
+            self.corner = ui.concentric_corner(self.corner);
+        }
         let (h, font, icon_size, pad) = self.metrics(ui.ctx);
         let st = TextStyle::new(font).weight(Weight::Semibold);
         let text = (!self.label.is_empty()).then(|| ui.layout_text(self.label, &st));
@@ -175,6 +195,9 @@ impl Widget for Button<'_> {
             n.label(if self.label.is_empty() { self.icon.map_or("", Icon::name) } else { self.label });
             if self.selected {
                 n.selected(true);
+            }
+            if let Some(b) = self.badge {
+                n.value(b);
             }
         }
         if ui.enabled {
@@ -239,6 +262,14 @@ impl Widget for Button<'_> {
         if let Some(t) = &text {
             let tr = Rect::from_center_size(vec2(x + tw * gel.scale * 0.5, c.y), t.size);
             p.text_centered(tr, t, color, gel.scale);
+        }
+        if let Some(b) = self.badge {
+            let at = if text.is_none() {
+                vec2(gel.rect.center().x + h * 0.34, gel.rect.min.y + 4.0)
+            } else {
+                vec2(gel.rect.max.x - 6.0, gel.rect.min.y + 3.0)
+            };
+            crate::widgets::badge::paint_badge(&mut ui.painter(), at, b, 1.0);
         }
         ui.focus_ring(id, gel.rect, self.corner);
         r

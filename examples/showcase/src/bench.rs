@@ -235,10 +235,12 @@ pub fn compare(base: &str, head: &str) -> Result<(), String> {
             worse.push(format!("{kind} of {name}: {before:.2} -> {now:.2}"));
         }
     }
-    let total = |m: &BTreeMap<(String, String), f64>| {
-        m.iter().filter(|((k, _), _)| k == "page_ms").map(|(_, v)| v).sum::<f64>()
+    // Only pages measured on both sides count, so a new page is not a
+    // regression of all pages.
+    let total = |m: &BTreeMap<(String, String), f64>, other: &BTreeMap<(String, String), f64>| {
+        m.iter().filter(|(key, _)| key.0 == "page_ms" && other.contains_key(*key)).map(|(_, v)| v).sum::<f64>()
     };
-    let (before, now) = (total(&base), total(&head));
+    let (before, now) = (total(&base, &head), total(&head, &base));
     if before > 0.0 {
         println!("all pages: {before:.2} ms -> {now:.2} ms ({:+.1}%)", (now / before - 1.0) * 100.0);
         if now > before * (1.0 + ALLOWED) {

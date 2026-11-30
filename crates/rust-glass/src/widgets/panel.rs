@@ -67,6 +67,7 @@ impl Panel {
         ctx.painter(layer, Rect::EVERYTHING).glass(&g);
         let mut ui = Ui::new(ctx, layer, self.id, self.rect.shrink(self.pad));
         ui.surface = a.surface();
+        ui.concentric = Some(self.corner.inset(self.pad));
         f(&mut ui)
     }
 }

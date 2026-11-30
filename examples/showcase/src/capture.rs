@@ -25,7 +25,7 @@ pub(crate) fn wallpaper_for(page: Page) -> usize {
         Page::Player | Page::Text => DUNES,
         Page::Buttons | Page::Menus | Page::Feedback | Page::Lists => PETALS,
         Page::Controls | Page::Windows => AURORA,
-        Page::Selection | Page::Settings | Page::Lab => RIBBONS,
+        Page::Selection | Page::Bars | Page::Settings | Page::Lab => RIBBONS,
     }
 }
 
@@ -193,6 +193,46 @@ pub fn pages(dir: &str) -> Result<(), String> {
     shot(&mut rig, "menu")?;
     rig.wait(60);
     shot(&mut rig, "menu_open")?;
+
+    // A popover flows out of its button, with its arrow.
+    rig.open(Page::Bars, RIBBONS);
+    rig.reveal("arrow popover button");
+    rig.click(rig.mark("arrow popover button"));
+    rig.wait(8);
+    shot(&mut rig, "popover_forming")?;
+    rig.wait(60);
+    shot(&mut rig, "popover")?;
+    rig.step(&[Event::Key(Key::Escape)]);
+    rig.settle(1.5);
+    rig.click(rig.mark("plain popover button"));
+    rig.settle(1.5);
+    shot(&mut rig, "popover_plain")?;
+
+    // Toolbar items that do not fit, in the menu at the end.
+    rig.open(Page::Bars, RIBBONS);
+    let narrow = rig.rect("narrow toolbar");
+    rig.click(vec2(narrow.max.x - 22.0, narrow.center().y));
+    rig.settle(1.5);
+    shot(&mut rig, "toolbar_overflow")?;
+
+    // A new shape splits off the row of a glass container.
+    rig.open(Page::Bars, RIBBONS);
+    rig.reveal("glass container");
+    rig.click(rig.mark("add drop"));
+    rig.wait(9);
+    shot(&mut rig, "container_split")?;
+    rig.settle(1.5);
+
+    // The sidebar of a split view dragged wider.
+    rig.open(Page::Bars, RIBBONS);
+    rig.reveal("split view");
+    let split = rig.rect("split view");
+    let edge = vec2(split.min.x + 10.0 + 190.0, split.center().y);
+    rig.press(edge);
+    rig.drag(edge, edge + vec2(50.0, 0.0), 12);
+    rig.step(&[Event::PointerUp]);
+    rig.settle(1.5);
+    shot(&mut rig, "split_view")?;
 
     rig.open(Page::Player, DUNES);
     rig.scroll(rig.mark("player content"), 260.0);

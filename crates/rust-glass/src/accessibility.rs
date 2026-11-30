@@ -64,6 +64,12 @@ pub enum Role {
     ListItem,
     /// Elements that belong together.
     Group,
+    /// A bar of buttons and other controls.
+    Toolbar,
+    /// A popover or other small window over the content.
+    Dialog,
+    /// A divider that resizes the panes next to it.
+    Splitter,
 }
 
 impl Role {
@@ -275,6 +281,9 @@ pub(crate) fn tree(
                 Role::List => AR::List,
                 Role::ListItem => AR::ListItem,
                 Role::Group => AR::Group,
+                Role::Toolbar => AR::Toolbar,
+                Role::Dialog => AR::Dialog,
+                Role::Splitter => AR::Splitter,
             });
             a.set_bounds(rect(n.rect));
             match (&n.value, n.role) {
@@ -315,7 +324,7 @@ pub(crate) fn tree(
                 if n.focusable {
                     a.add_action(A::Focus);
                 }
-                if n.numeric.is_some() && matches!(n.role, Role::Slider | Role::SpinButton) {
+                if n.numeric.is_some() && matches!(n.role, Role::Slider | Role::SpinButton | Role::Splitter) {
                     a.add_action(A::Increment);
                     a.add_action(A::Decrement);
                     a.add_action(A::SetValue);

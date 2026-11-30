@@ -69,6 +69,11 @@ pub struct Ui<'a> {
     pub surface: Surface,
     /// Id of this `Ui`. Widget ids are derived from it.
     pub id: Id,
+    /// The corners a child flush with the padding of the surrounding
+    /// container should have, so its outline runs parallel to the
+    /// container's. Panels, cards and other containers set it. Read it with
+    /// [`Ui::concentric_corner`].
+    pub concentric: Option<Corner>,
     dir: Dir,
     content: Rect,
     auto: u64,
@@ -77,6 +82,11 @@ pub struct Ui<'a> {
 
 #[derive(Clone, Copy, Default)]
 struct SizeMem(Vec2);
+
+/// Corner radius of [`Ui::card`].
+const CARD_RADIUS: f32 = 20.0;
+/// Corner radius of [`Ui::glass_panel`].
+const GLASS_PANEL_RADIUS: f32 = 24.0;
 
 impl<'a> Ui<'a> {
     /// Creates a vertical layout in `max_rect`. Most code gets a `Ui` from
@@ -98,6 +108,7 @@ impl<'a> Ui<'a> {
             enabled: true,
             surface,
             id,
+            concentric: None,
             dir: Dir::Vertical,
             content: Rect::from_min_size(max.min, Vec2::ZERO),
             auto: 0,
@@ -118,6 +129,7 @@ impl<'a> Ui<'a> {
             enabled: self.enabled,
             surface: self.surface,
             id,
+            concentric: self.concentric,
             dir,
             content: Rect::from_min_size(max.min, Vec2::ZERO),
             auto: 0,
@@ -472,6 +484,7 @@ impl<'a> Ui<'a> {
         let start = self.cursor + vec2(0.0, gap);
         let max = Rect { min: start + pad, max: vec2(self.max_rect.max.x - pad.x, self.max_rect.max.y) };
         let mut ui = self.sub(id, max, Dir::Vertical);
+        ui.concentric = ui.concentric.map(|c| c.inset(pad.x.min(pad.y)));
         let out = f(&mut ui);
         let used = ui.content.size();
         self.allocate(vec2(self.available_width(), used.y + pad.y * 2.0));
@@ -521,9 +534,10 @@ impl<'a> Ui<'a> {
         let r = Rect::from_min_size(start, vec2(w, h));
         let fill =
             if self.surface.darkness() > 0.5 { Color::gray(0.13).alpha(0.88) } else { Color::white(0.86) };
-        self.painter().fill(r, 20.0, fill);
+        self.painter().fill(r, CARD_RADIUS, fill);
         let max = Rect { min: start + vec2(18.0, 16.0), max: vec2(start.x + w - 18.0, self.max_rect.max.y) };
         let mut ui = self.sub(id, max, Dir::Vertical);
+        ui.concentric = Some(Corner::concentric(CARD_RADIUS, 16.0));
         let out = f(&mut ui);
         let used = ui.content.height() + 32.0;
         self.remember(id.with("card"), vec2(w, used));
@@ -540,10 +554,11 @@ impl<'a> Ui<'a> {
         let start = self.cursor + vec2(0.0, gap);
         let h = self.size_of(id.with("card")).y;
         let r = Rect::from_min_size(start, vec2(w, h));
-        let surface = self.glass(id, r, Corner::Radius(24.0), material, false);
+        let surface = self.glass(id, r, Corner::Radius(GLASS_PANEL_RADIUS), material, false);
         let max = Rect { min: start + vec2(18.0, 16.0), max: vec2(start.x + w - 18.0, self.max_rect.max.y) };
         let mut ui = self.sub(id, max, Dir::Vertical);
         ui.surface = surface;
+        ui.concentric = Some(Corner::concentric(GLASS_PANEL_RADIUS, 16.0));
         let out = f(&mut ui);
         let used = ui.content.height() + 32.0;
         self.remember(id.with("card"), vec2(w, used));
@@ -639,12 +654,69 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// Returns the corners for a child that sits flush with the padding of
+    /// its container: [`Ui::concentric`] if a container set it, otherwise
+    /// `fallback`.
+    ///
+    /// ```
+    /// # use rust_glass::prelude::*;
+    /// # fn f(ui: &mut Ui) {
+    /// ui.card(|ui| {
+    ///     // A card has a radius of 20 and a padding of 16, so this is 4.
+    ///     let corner = ui.concentric_corner(Corner::Capsule);
+    ///     ui.add(Button::new("Open").corner(corner));
+    /// });
+    /// # }
+    /// ```
+    pub fn concentric_corner(&self, fallback: impl Into<Corner>) -> Corner {
+        self.concentric.unwrap_or_else(|| fallback.into())
+    }
+
     /// Draws the keyboard focus ring around `rect` while `id` has focus from the
     /// keyboard.
     pub fn focus_ring(&mut self, id: Id, rect: Rect, corner: impl Into<Corner>) {
         if self.ctx.shows_focus(id) {
             let c = self.ctx.theme.accent;
             self.painter().stroke(rect.expand(3.5), corner, 2.5, c.alpha(0.85));
+        }
+    }
+}
+
+impl Corner {
+    /// Returns the corners of a shape inset by `padding` inside a container
+    /// with corners of `outer_radius`, so both outlines run parallel. Nested
+    /// shapes that share a center of curvature look calm, as on Apple
+    /// platforms.
+    ///
+    /// ```
+    /// use rust_glass::prelude::*;
+    ///
+    /// assert_eq!(Corner::concentric(28.0, 12.0), Corner::Radius(16.0));
+    /// // Never below zero.
+    /// assert_eq!(Corner::concentric(10.0, 16.0), Corner::Radius(0.0));
+    /// ```
+    pub fn concentric(outer_radius: f32, padding: f32) -> Corner {
+        Corner::Radius((outer_radius - padding).max(0.0))
+    }
+
+    /// Returns these corners for a shape `padding` points inside a shape with
+    /// these corners. A radius shrinks by the padding, and a capsule stays a
+    /// capsule, because the inner shape is shorter by twice the padding.
+    ///
+    /// ```
+    /// use rust_glass::prelude::*;
+    ///
+    /// assert_eq!(Corner::Radius(26.0).inset(10.0), Corner::Radius(16.0));
+    /// assert_eq!(Corner::Capsule.inset(6.0), Corner::Capsule);
+    /// ```
+    pub fn inset(self, padding: f32) -> Corner {
+        match self {
+            Corner::Radius(r) => Corner::Radius((r - padding).max(0.0)),
+            Corner::Circular(r) => Corner::Circular((r - padding).max(0.0)),
+            Corner::Stretched { base, power } => {
+                Corner::Stretched { base: (base - Vec2::splat(2.0 * padding)).max(Vec2::splat(1.0)), power }
+            }
+            other => other,
         }
     }
 }
