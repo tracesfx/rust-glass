@@ -79,6 +79,10 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 - [ ] The renderer drops glass probes past 512 and clamps passes past 64 without a word: grow the buffers or log it
 - [ ] Check after a few pushes whether the frame budget on the macOS runner is steady enough at 15 percent, or needs a third run per side
 
+### Glass in any shape
+- [ ] Glass shapes add 3 heap allocations per frame on every page (about 335 to 338), even with only rounded rectangles; find them in the point and shape lists of the renderer
+- [ ] Check on a real GPU (Intel UHD) that rounded rectangles cost what they did; lavapipe shows all pages within 2 percent
+
 ### Glass Studio
 - [ ] `Theme::typography` in theme files and in the Rust export (it needs serde for `TextStyle`)
 - [ ] Load an exported Rust file back by parsing the values it wrote (TOML loads already)
@@ -103,6 +107,7 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 - [ ] egui integration (the approach is in the roadmap)
 
 ## Done (recent)
+- [x] Glass in any shape (2026-11-30): ellipses, rounded polygons, stars, paths, icons and distance field masks from alpha images, SVG paths and text, fused with each other; a shape picker in Glass Studio; a headless test that each kind bends only inside its outline
 - [x] Themes as data and Glass Studio (2026-11-30): `serde` and `toml` features with partial theme files and hex colors; `SurfaceRole` and `Theme::material_for` with a per-role override table, used by every built-in widget with the same pixels as before; Glass Studio with a slider for every material and theme setting, a live preview, export as Rust and TOML, copy and load; a test that compiles an exported file
 - [x] Platform and idiom (2026-11-30): `Platform`, `Idiom` and `ButtonOrder` in the theme, alert buttons in the platform's order, long press for context menus, 44 point touch targets, a platform preview on the Settings page; `card` and `glass_panel` share one layout, and one press slop serves taps, double clicks, long presses and drags
 - [x] README header, badges and links, a section on what rust-glass does differently, a menu clip, and the preview rendered again (2026-11-28)

@@ -66,17 +66,25 @@ struct Glass {
     interior: vec4f,
 };
 
+// One shape of a glass element. `center` and `half` are the rectangle around
+// it. A rounded rectangle (kind 0) keeps its corners in `radius` and `power`.
+// Every other kind keeps the start and count of its points in the bits of
+// `radius`, and its depth (the largest distance inwards) in `power`.
 struct GShape {
     center: vec2f,
     half: vec2f,
     radius: vec2f,
     power: f32,
-    tint_a: f32,
+    kind: u32,
     tint: vec4f,
 };
 
 @group(0) @binding(3) var<storage, read> glasses: array<Glass>;
 @group(0) @binding(4) var<storage, read> gshapes: array<GShape>;
+// Points of shapes other than rounded rectangles.
+@group(0) @binding(5) var<storage, read> gpoints: array<vec4f>;
+// Distance fields: distance in texels, then the direction it grows in.
+@group(0) @binding(6) var fields: texture_2d<f32>;
 @group(1) @binding(0) var backdrop: texture_2d<f32>;
 
 struct VOut {
@@ -118,24 +126,194 @@ struct Field {
     half: f32,
 };
 
+// Signed distance and outward normal of one shape. Rounded rectangles, by far
+// the most common, take the short way.
+fn sd_shape(s: GShape, p: vec2f) -> vec3f {
+    if (s.kind == 0u) {
+        return sd_squircle(p - s.center, s.half, s.radius, s.power);
+    }
+    return sd_outline(s, p);
+}
+
+// How deep the shape is: the largest distance from its outline inwards.
+fn shape_half(s: GShape) -> f32 {
+    if (s.kind == 0u) {
+        return min(s.half.x, s.half.y);
+    }
+    return s.power;
+}
+
+fn sd_outline(s: GShape, p: vec2f) -> vec3f {
+    let start = bitcast<u32>(s.radius.x);
+    let count = bitcast<u32>(s.radius.y);
+    switch s.kind {
+        case 1u: {
+            return sd_ellipse(p - s.center, s.half);
+        }
+        case 2u: {
+            return sd_polygon(start, count, p);
+        }
+        case 3u: {
+            return sd_path(start, count, s.power, p);
+        }
+        default: {
+            return sd_field(s, start, p);
+        }
+    }
+}
+
+// Ellipse of semi-axes `ab`: the nearest point on the outline, found in three
+// steps of a trigonometry free iteration that also works inside.
+fn sd_ellipse(p: vec2f, ab: vec2f) -> vec3f {
+    let a = max(ab, vec2f(0.01));
+    let q = abs(p);
+    let e2 = a.x * a.x - a.y * a.y;
+    var t = vec2f(0.70710678);
+    for (var i = 0; i < 3; i++) {
+        let e = vec2f(e2, -e2) * t * t * t / a;
+        let r = length(a * t - e);
+        let qe = q - e;
+        t = clamp((qe * r / max(length(qe), 1e-5) + e) / a, vec2f(0.0), vec2f(1.0));
+        t = t / max(length(t), 1e-5);
+    }
+    let c = a * t;
+    let u = q / a;
+    let inside = dot(u, u) < 1.0;
+    let s = select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
+    let n = normalize(c / (a * a)) * s;
+    return vec3f(select(1.0, -1.0, inside) * length(q - c), n);
+}
+
+// Closed polygon with rounded corners, convex or not. Per corner: where the
+// rounding meets the edge before and after it, then its center and radius.
+// The outline is the straight edges between corners and the arcs; inside is
+// decided by the polygon through the tangent points, flipped inside the
+// small segments between each arc and its chord.
+fn sd_polygon(start: u32, count: u32, p: vec2f) -> vec3f {
+    var best = 1e20;
+    var away = vec2f(0.0, 1.0);
+    var inside = false;
+    for (var i = 0u; i < count; i++) {
+        let tp = gpoints[start + 2u * i];
+        let arc = gpoints[start + 2u * i + 1u];
+        let next = gpoints[start + 2u * ((i + 1u) % count)].xy;
+        let t1 = tp.xy;
+        let t2 = tp.zw;
+        // Straight edge from this corner to the next.
+        let e = next - t2;
+        let w = p - t2;
+        let h = clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
+        let dv = w - e * h;
+        let dd = dot(dv, dv);
+        if (dd < best) {
+            best = dd;
+            away = dv;
+        }
+        if (crosses(t2, next, p)) {
+            inside = !inside;
+        }
+        if (arc.z > 0.0) {
+            if (crosses(t1, t2, p)) {
+                inside = !inside;
+            }
+            let q = p - arc.xy;
+            let u = t1 - arc.xy;
+            let v = t2 - arc.xy;
+            let ql = length(q);
+            let turn = cross2(u, v);
+            // Within the angle of the arc.
+            if (cross2(u, q) * turn >= 0.0 && cross2(q, v) * turn >= 0.0) {
+                let off = ql - arc.z;
+                if (off * off < best) {
+                    best = off * off;
+                    away = q / max(ql, 1e-5) * off;
+                }
+                // Between the arc and its chord, on the side of the corner.
+                if (off < 0.0 && cross2(t2 - t1, p - t1) * cross2(t2 - t1, arc.xy - t1) < 0.0) {
+                    inside = !inside;
+                }
+            }
+        }
+    }
+    let d = sqrt(best);
+    let sg = select(1.0, -1.0, inside);
+    return vec3f(d * sg, away / max(d, 1e-5) * sg);
+}
+
+fn cross2(a: vec2f, b: vec2f) -> f32 {
+    return a.x * b.y - a.y * b.x;
+}
+
+// The edge from `a` to `b` crosses the ray from `p` to the right.
+fn crosses(a: vec2f, b: vec2f, p: vec2f) -> bool {
+    if ((a.y > p.y) == (b.y > p.y)) {
+        return false;
+    }
+    return p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x);
+}
+
+// A pill of half width `w` along the line through `count` points.
+fn sd_path(start: u32, count: u32, w: f32, p: vec2f) -> vec3f {
+    var a = gpoints[start].xy;
+    var dv = p - a;
+    var best = dot(dv, dv);
+    for (var i = 1u; i < count; i++) {
+        let b = gpoints[start + i].xy;
+        let e = b - a;
+        let v = p - a;
+        let h = clamp(dot(v, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
+        let x = v - e * h;
+        let dd = dot(x, x);
+        if (dd < best) {
+            best = dd;
+            dv = x;
+        }
+        a = b;
+    }
+    let l = sqrt(best);
+    return vec3f(l - w, dv / max(l, 1e-5));
+}
+
+// A distance field stretched over the rectangle of the shape. The first
+// point is the field without its padding in texels of the atlas, the second
+// holds the padding. Beyond the padding the distance to its edge is added.
+fn sd_field(s: GShape, start: u32, p: vec2f) -> vec3f {
+    let area = gpoints[start];
+    let pad = gpoints[start + 1u].x;
+    // Pixels per texel, on each axis.
+    let scale = max(2.0 * s.half, vec2f(1e-3)) / max(area.zw - area.xy, vec2f(1e-3));
+    let t = area.xy + (p - (s.center - s.half)) / scale;
+    let tc = clamp(t, area.xy - pad + 0.5, area.zw + pad - 0.5);
+    let v = textureSampleLevel(fields, samp, tc / vec2f(textureDimensions(fields)), 0.0);
+    var nt = vec2f(1.0, 0.0);
+    if (dot(v.yz, v.yz) > 1e-8) {
+        nt = normalize(v.yz);
+    }
+    let np = nt / scale;
+    let lp = max(length(np), 1e-6);
+    let beyond = (t - tc) * scale;
+    let d = v.x / lp + length(beyond);
+    return vec3f(d, np / lp);
+}
+
 // Union of the group's shapes with a smooth minimum, so nearby shapes merge
 // like drops of liquid.
 fn field(start: u32, count: u32, k: f32, p: vec2f) -> Field {
     let s0 = gshapes[start];
-    let f0 = sd_squircle(p - s0.center, s0.half, s0.radius, s0.power);
+    let f0 = sd_shape(s0, p);
     var f: Field;
     f.d = f0.x;
     f.n = f0.yz;
     f.tint = s0.tint;
-    f.half = min(s0.half.x, s0.half.y);
+    f.half = shape_half(s0);
     for (var i = 1u; i < count; i++) {
         let s = gshapes[start + i];
-        let b = sd_squircle(p - s.center, s.half, s.radius, s.power);
+        let b = sd_shape(s, p);
         let kk = max(k, 0.001);
         let t = clamp(0.5 + 0.5 * (b.x - f.d) / kk, 0.0, 1.0);
         f.n = mix(b.yz, f.n, t);
         f.tint = mix(s.tint, f.tint, t);
-        f.half = mix(min(s.half.x, s.half.y), f.half, t);
+        f.half = mix(shape_half(s), f.half, t);
         f.d = mix(b.x, f.d, t) - kk * t * (1.0 - t);
     }
     f.n = f.n / max(length(f.n), 1e-4);
@@ -144,10 +322,10 @@ fn field(start: u32, count: u32, k: f32, p: vec2f) -> Field {
 
 fn field_d(start: u32, count: u32, k: f32, p: vec2f) -> f32 {
     let s0 = gshapes[start];
-    var d = sd_squircle(p - s0.center, s0.half, s0.radius, s0.power).x;
+    var d = sd_shape(s0, p).x;
     for (var i = 1u; i < count; i++) {
         let s = gshapes[start + i];
-        let b = sd_squircle(p - s.center, s.half, s.radius, s.power).x;
+        let b = sd_shape(s, p).x;
         let kk = max(k, 0.001);
         let t = clamp(0.5 + 0.5 * (b - d) / kk, 0.0, 1.0);
         d = mix(b, d, t) - kk * t * (1.0 - t);

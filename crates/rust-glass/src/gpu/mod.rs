@@ -18,7 +18,10 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use bytemuck::{Pod, Zeroable};
 
-use crate::paint::{Cmd, DrawData, GShapeInst, GlassInst, ImageId, MaskInst, ShapeInst};
+use crate::paint::{
+    Cmd, DrawData, GShapeInst, GlassInst, ImageId, MaskInst, SHAPE_MASK, SHAPE_PATH, SHAPE_POLYGON,
+    SHAPE_ROUNDED, ShapeInst,
+};
 use crate::text::{ATLAS_SIZE, SPRITE_ATLAS_SIZE, TextEngine};
 
 const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
@@ -342,6 +345,10 @@ fn interior(data: &DrawData, g: &GlassInst, ppp: f32) -> Option<Px> {
         return None;
     }
     let s = data.gshapes.get(g.shape_start as usize)?;
+    // Only a rectangle is sure to hold the rectangle of its inside.
+    if s.kind != SHAPE_ROUNDED {
+        return None;
+    }
     let curve = g.inner_height.max(g.outer_height).max(g.pinch_width).max(2.0 * ppp);
     let inset = curve + 8.0 * g.rim_width.max(0.9) + 4.0 * ppp + 0.3 * s.radius[0].max(s.radius[1]);
     let r = Px {
@@ -351,6 +358,18 @@ fn interior(data: &DrawData, g: &GlassInst, ppp: f32) -> Option<Px> {
         y1: (s.center[1] + s.half[1] - inset).floor(),
     };
     (r.x1 - r.x0 >= HALF_MIN && r.y1 - r.y0 >= HALF_MIN).then_some(r)
+}
+
+/// The points of a glass shape that is not a rounded rectangle.
+fn shape_points<'a>(data: &'a DrawData, s: &GShapeInst) -> &'a [[f32; 4]] {
+    let start = s.radius[0].to_bits() as usize;
+    let count = match s.kind {
+        SHAPE_POLYGON => s.radius[1].to_bits() as usize * 2,
+        SHAPE_PATH => s.radius[1].to_bits() as usize,
+        SHAPE_MASK => 2,
+        _ => 0,
+    };
+    data.gpoints.get(start..start + count).unwrap_or(&[])
 }
 
 /// The body of a glass element: the union of its shapes.
@@ -494,7 +513,10 @@ impl Damage {
                 let g = &data.glasses[u.index as usize];
                 let shapes = &data.gshapes[g.shape_start as usize..(g.shape_start + g.shape_count) as usize];
                 let look = hash_bytes(mask(&self.masks, g.mask), bytemuck::bytes_of(g));
-                let look = hash_bytes(look, bytemuck::cast_slice(shapes));
+                let mut look = hash_bytes(look, bytemuck::cast_slice(shapes));
+                for s in shapes.iter().filter(|s| s.kind != SHAPE_ROUNDED) {
+                    look = hash_bytes(look, bytemuck::cast_slice(shape_points(data, s)));
+                }
                 let key = (look, self.read(&u.reads), level as u32);
                 let i = self.inputs.len();
                 let again = !self.valid
@@ -791,6 +813,13 @@ pub struct Renderer {
     shapes: Growable,
     glasses: Growable,
     gshapes: Growable,
+    /// Points of glass shapes other than rounded rectangles.
+    gpoints: Growable,
+    /// Distance fields of glass shapes, and the generation of the CPU atlas
+    /// they hold.
+    sdf: wgpu::Texture,
+    sdf_size: u32,
+    sdf_generation: u64,
     masks: Growable,
     shape_group: wgpu::BindGroup,
     glass_group: wgpu::BindGroup,
@@ -902,6 +931,8 @@ impl Renderer {
                 sampler_entry(2, fr),
                 storage(3, vf, true),
                 storage(4, vf, true),
+                storage(5, vf, true),
+                texture(6, fr),
             ],
         );
         let atlas_layout = layout("atlas", &[texture(0, fr), texture(1, fr)]);
@@ -1033,6 +1064,7 @@ impl Renderer {
         let shapes = Growable::new(&device, "shapes", 2048 * std::mem::size_of::<ShapeInst>() as u64);
         let glasses = Growable::new(&device, "glasses", 128 * std::mem::size_of::<GlassInst>() as u64);
         let gshapes = Growable::new(&device, "gshapes", 256 * std::mem::size_of::<GShapeInst>() as u64);
+        let gpoints = Growable::new(&device, "gpoints", 256 * 16);
         let masks = Growable::new(&device, "masks", 64 * std::mem::size_of::<MaskInst>() as u64);
         let probes = buffer("probes", MAX_PROBES * 16, U::STORAGE | U::COPY_DST);
         let stats = buffer("stats", MAX_PROBES * 8, U::STORAGE | U::COPY_SRC);
@@ -1057,8 +1089,16 @@ impl Renderer {
         let atlas_group = Self::atlas_group(&device, &atlas_layout, &atlas, &sprites);
 
         let shape_group = Self::group4(&device, &shape_layout, &globals, &masks, &sampler, &[&shapes]);
-        let glass_group =
-            Self::group4(&device, &glass_layout, &globals, &masks, &sampler, &[&glasses, &gshapes]);
+        let sdf = Self::sdf_texture(&device, 1);
+        let glass_group = Self::glass_group(
+            &device,
+            &glass_layout,
+            &globals,
+            &masks,
+            &sampler,
+            [&glasses, &gshapes, &gpoints],
+            &sdf,
+        );
 
         let readbacks = (0..3)
             .map(|_| Readback {
@@ -1101,6 +1141,10 @@ impl Renderer {
             shapes,
             glasses,
             gshapes,
+            gpoints,
+            sdf,
+            sdf_size: 1,
+            sdf_generation: 0,
             masks,
             shape_group,
             glass_group,
@@ -1211,6 +1255,69 @@ impl Renderer {
     /// Draws everything again on the next frame.
     pub fn invalidate(&mut self) {
         self.damage.valid = false;
+    }
+
+    /// The bind group of the glass pipelines.
+    fn glass_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        globals: &wgpu::Buffer,
+        masks: &Growable,
+        sampler: &wgpu::Sampler,
+        [glasses, gshapes, gpoints]: [&Growable; 3],
+        sdf: &wgpu::Texture,
+    ) -> wgpu::BindGroup {
+        let view = sdf.create_view(&Default::default());
+        let entries = [
+            wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: masks.buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(sampler) },
+            wgpu::BindGroupEntry { binding: 3, resource: glasses.buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: gshapes.buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 5, resource: gpoints.buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&view) },
+        ];
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("glass"),
+            layout,
+            entries: &entries,
+        })
+    }
+
+    fn sdf_texture(device: &wgpu::Device, size: u32) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("glass fields"),
+            size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+    }
+
+    /// Uploads the distance fields added since the last frame. Returns true
+    /// when the texture was made again.
+    fn upload_fields(&mut self, data: &DrawData) -> bool {
+        let atlas = &data.sdf;
+        let mut remade = false;
+        if atlas.size > self.sdf_size {
+            self.sdf = Self::sdf_texture(&self.device, atlas.size);
+            self.sdf_size = atlas.size;
+            self.sdf_generation = 0;
+            remade = true;
+        }
+        if atlas.generation == self.sdf_generation {
+            return remade;
+        }
+        for e in atlas.entries.iter().filter(|e| e.generation > self.sdf_generation) {
+            self.write_texture(&self.sdf, 0, e.x, e.y, e.w, e.h, 8, bytemuck::cast_slice(&e.data));
+        }
+        self.sdf_generation = atlas.generation;
+        // Glass may already show a field that only now has its pixels.
+        self.damage.valid = false;
+        remade
     }
 
     /// Upload an RGBA8 image (not premultiplied) as the image `id`.
@@ -1774,14 +1881,21 @@ impl Renderer {
                 &[&self.shapes],
             );
         }
-        if self.glasses.write(&dev, &q, &glasses) | self.gshapes.write(&dev, &q, &data.gshapes) | masks_new {
-            self.glass_group = Self::group4(
+        let fields_new = self.upload_fields(data);
+        if self.glasses.write(&dev, &q, &glasses)
+            | self.gshapes.write(&dev, &q, &data.gshapes)
+            | self.gpoints.write(&dev, &q, &data.gpoints)
+            | masks_new
+            | fields_new
+        {
+            self.glass_group = Self::glass_group(
                 &dev,
                 &self.glass_layout,
                 &self.globals,
                 &self.masks,
                 &self.sampler,
-                &[&self.glasses, &self.gshapes],
+                [&self.glasses, &self.gshapes, &self.gpoints],
+                &self.sdf,
             );
         }
         let t = self.targets.as_ref().unwrap();

@@ -1,8 +1,11 @@
-//! The glass material: corner shapes, material parameters and presets, and
-//! glass elements ready to paint.
+//! The glass material: corner shapes, material parameters and presets, glass
+//! shapes of any outline, and glass elements ready to paint.
+
+use std::sync::Arc;
 
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, lerp, vec2};
+use crate::icon::Icon;
 
 /// The shape of a rectangle's corners.
 ///
@@ -424,28 +427,209 @@ impl Material {
     }
 }
 
+/// A signed distance field made from an image, a vector path or text, for
+/// glass in the shape of a logo, an icon or a word.
+///
+/// Build one once with [`Context::add_glass_mask`](crate::Context::add_glass_mask),
+/// [`Context::add_glass_path`](crate::Context::add_glass_path) or
+/// [`Context::add_glass_text`](crate::Context::add_glass_text), keep it, and
+/// paint it every frame with [`GlassShape::mask`]. The handle is cheap to
+/// copy; the field stays on the GPU for the life of the context.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassMask {
+    pub(crate) id: u32,
+    pub(crate) size: Vec2,
+}
+
+impl GlassMask {
+    /// Natural size of the mask: pixels of an image, the view box of a path,
+    /// or points of a text. A rectangle of this aspect ratio shows it
+    /// undistorted.
+    pub fn size(self) -> Vec2 {
+        self.size
+    }
+
+    /// Returns a rectangle of the natural aspect ratio of the mask that fits
+    /// into `rect`, centered.
+    pub fn fit(self, rect: Rect) -> Rect {
+        let k = (rect.width() / self.size.x.max(1e-3)).min(rect.height() / self.size.y.max(1e-3));
+        Rect::from_center_size(rect.center(), self.size * k)
+    }
+}
+
+/// The outline of a [`GlassShape`].
+///
+/// Every kind fuses with every other kind in the same [`Glass`] element, and
+/// refracts along its own outline. Rounded rectangles are the cheapest; the
+/// other kinds cost a little more per pixel, only where they are drawn.
+#[derive(Clone, Debug, PartialEq, Default)]
+#[non_exhaustive]
+pub enum ShapeKind {
+    /// A rectangle with the corners of [`GlassShape::corner`].
+    #[default]
+    RoundedRect,
+    /// An ellipse that fills the rectangle.
+    Ellipse,
+    /// A closed polygon, convex or not, with corners rounded by `rounding`
+    /// points. `points` are in the unit square of the rectangle: (0, 0) is
+    /// its top left corner, (1, 1) its bottom right one.
+    Polygon {
+        /// Corners in order, either direction, in the unit square.
+        points: Arc<[Vec2]>,
+        /// Radius of every corner, in points. Corners too sharp for it get a
+        /// smaller radius.
+        rounding: f32,
+    },
+    /// A pill along a line through `points`, in the unit square of the
+    /// rectangle, with round ends and joints.
+    Path {
+        /// The points of the line, in the unit square.
+        points: Arc<[Vec2]>,
+        /// Thickness of the pill, in points.
+        width: f32,
+    },
+    /// A distance field made with [`Context::add_glass_mask`](crate::Context::add_glass_mask)
+    /// and its siblings, stretched over the rectangle.
+    Mask(GlassMask),
+    /// An icon of the built in set, stretched over the rectangle. Its field
+    /// is made the first time it is painted.
+    Icon(Icon),
+}
+
 /// One shape of a glass element. Shapes of one element that come close fuse
 /// like drops of liquid.
-#[derive(Clone, Copy, Debug)]
+///
+/// Most glass is a rounded rectangle, made with [`GlassShape::new`]. The
+/// other constructors give glass any outline:
+///
+/// ```
+/// # use rust_glass::prelude::*;
+/// # fn f(ctx: &mut Context, logo: GlassMask) {
+/// let r = rect(40.0, 40.0, 160.0, 160.0);
+/// let shapes = vec![
+///     GlassShape::ellipse(r),
+///     GlassShape::star(r.translate(vec2(180.0, 0.0)), 5, 0.5, 6.0),
+///     GlassShape::regular_polygon(r.translate(vec2(360.0, 0.0)), 6, 12.0),
+///     GlassShape::icon(r.translate(vec2(540.0, 0.0)), Icon::Heart),
+///     GlassShape::mask(logo.fit(r.translate(vec2(720.0, 0.0))), logo),
+/// ];
+/// let glass = Glass::group(shapes, Material::CLEAR);
+/// ctx.painter(0, Rect::EVERYTHING).glass(&glass);
+/// # }
+/// ```
+#[derive(Clone, Debug)]
 pub struct GlassShape {
-    /// Where the shape is.
+    /// Where the shape is. Every kind is stretched over this rectangle.
     pub rect: Rect,
-    /// Its corners.
+    /// Its corners, for [`ShapeKind::RoundedRect`].
     pub corner: Corner,
     /// A color for this shape only, instead of the material tint.
     pub tint: Option<Color>,
+    /// Its outline.
+    pub kind: ShapeKind,
 }
 
 impl GlassShape {
-    /// Creates a shape.
+    /// Creates a rounded rectangle.
     pub fn new(rect: Rect, corner: impl Into<Corner>) -> Self {
-        Self { rect, corner: corner.into(), tint: None }
+        Self { rect, corner: corner.into(), tint: None, kind: ShapeKind::RoundedRect }
     }
+
+    fn of(rect: Rect, kind: ShapeKind) -> Self {
+        Self { rect, corner: Corner::Radius(0.0), tint: None, kind }
+    }
+
+    /// Creates an ellipse that fills `rect`.
+    pub fn ellipse(rect: Rect) -> Self {
+        Self::of(rect, ShapeKind::Ellipse)
+    }
+
+    /// Creates a polygon through `points`, in points, with corners rounded by
+    /// `rounding` points. It may be concave; its edges must not cross.
+    pub fn polygon(points: &[Vec2], rounding: f32) -> Self {
+        let (rect, unit) = to_unit(points);
+        Self::polygon_in(rect, unit, rounding)
+    }
+
+    /// Creates a polygon through `points` given in the unit square of `rect`.
+    /// Keep the points in an `Arc` and move or resize the shape through
+    /// `rect`, so painting it allocates nothing.
+    pub fn polygon_in(rect: Rect, points: impl Into<Arc<[Vec2]>>, rounding: f32) -> Self {
+        Self::of(rect, ShapeKind::Polygon { points: points.into(), rounding })
+    }
+
+    /// Creates a regular polygon of `sides` corners, pointing up, stretched to
+    /// fill `rect`.
+    pub fn regular_polygon(rect: Rect, sides: u32, rounding: f32) -> Self {
+        let n = sides.max(3);
+        let pts: Vec<Vec2> = (0..n)
+            .map(|i| {
+                let a = std::f32::consts::TAU * i as f32 / n as f32 - std::f32::consts::FRAC_PI_2;
+                vec2(a.cos(), a.sin())
+            })
+            .collect();
+        Self::polygon_in(rect, to_unit(&pts).1, rounding)
+    }
+
+    /// Creates a star of `arms` points stretched to fill `rect`. `inner` is
+    /// the radius of the inner corners as a fraction of the outer ones.
+    pub fn star(rect: Rect, arms: u32, inner: f32, rounding: f32) -> Self {
+        let n = arms.max(2) * 2;
+        let pts: Vec<Vec2> = (0..n)
+            .map(|i| {
+                let a = std::f32::consts::TAU * i as f32 / n as f32 - std::f32::consts::FRAC_PI_2;
+                let r = if i % 2 == 0 { 1.0 } else { inner.clamp(0.05, 1.0) };
+                vec2(a.cos() * r, a.sin() * r)
+            })
+            .collect();
+        Self::polygon_in(rect, to_unit(&pts).1, rounding)
+    }
+
+    /// Creates a pill of `width` points along the line through `points`, in
+    /// points.
+    pub fn path(points: &[Vec2], width: f32) -> Self {
+        let (rect, unit) = to_unit(points);
+        Self::of(rect, ShapeKind::Path { points: unit, width })
+    }
+
+    /// Creates a pill of `width` points from `a` to `b`.
+    pub fn segment(a: Vec2, b: Vec2, width: f32) -> Self {
+        Self::path(&[a, b], width)
+    }
+
+    /// Creates a shape from a distance field mask, stretched over `rect`. Use
+    /// [`GlassMask::fit`] to keep its aspect ratio.
+    pub fn mask(rect: Rect, mask: GlassMask) -> Self {
+        Self::of(rect, ShapeKind::Mask(mask))
+    }
+
+    /// Creates a shape in the form of `icon`, stretched over `rect`. Filled
+    /// icons such as [`Icon::Heart`] or [`Icon::Star`] make the best glass.
+    pub fn icon(rect: Rect, icon: Icon) -> Self {
+        Self::of(rect, ShapeKind::Icon(icon))
+    }
+
     /// Colors this shape only.
     pub fn tint(mut self, color: Option<Color>) -> Self {
         self.tint = color;
         self
     }
+}
+
+/// The rectangle around `points` and the points in its unit square.
+fn to_unit(points: &[Vec2]) -> (Rect, Arc<[Vec2]>) {
+    let mut lo = Vec2::splat(f32::MAX);
+    let mut hi = Vec2::splat(f32::MIN);
+    for &p in points {
+        lo = lo.min(p);
+        hi = hi.max(p);
+    }
+    if points.is_empty() {
+        return (Rect::NOTHING, Arc::from(Vec::new()));
+    }
+    let size = (hi - lo).max(Vec2::splat(1e-3));
+    let unit = points.iter().map(|&p| vec2((p.x - lo.x) / size.x, (p.y - lo.y) / size.y)).collect();
+    (Rect::from_min_size(lo, hi - lo), unit)
 }
 
 /// A glass element ready to paint with [`Painter::glass`](crate::Painter::glass).

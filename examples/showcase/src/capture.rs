@@ -272,6 +272,15 @@ pub fn pages(dir: &str) -> Result<(), String> {
     shot(&mut rig, "adapt")?;
     rig.app.appearance = 0;
 
+    // The lens of the material lab in every shape but the first.
+    for (i, name) in ["ellipse", "star", "hexagon", "icon", "text"].iter().enumerate() {
+        rig.open(Page::Lab, RIBBONS);
+        rig.app.pages.lab.shape = i + 1;
+        rig.settle(2.0);
+        shot(&mut rig, &format!("lab_{name}"))?;
+    }
+    rig.app.pages.lab.shape = 0;
+
     rig.host.ctx.theme.glass_tint = 1.0;
     rig.open(Page::Player, DUNES);
     shot(&mut rig, "tinted")?;

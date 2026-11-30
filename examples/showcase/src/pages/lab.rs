@@ -38,18 +38,24 @@ pub struct State {
     preview_on: bool,
     preview_level: f32,
     preview_segment: usize,
+    /// The outline of the lens, by index into [`SHAPES`].
+    pub shape: usize,
+    /// The field of the text lens, made the first time it is shown.
+    word: Option<GlassMask>,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
             material: Material::CLEAR,
-            position: vec2(620.0, 190.0),
-            size: 170.0,
+            position: vec2(620.0, 215.0),
+            size: 140.0,
             target: 0,
             preview_on: true,
             preview_level: 0.6,
             preview_segment: 1,
+            shape: 0,
+            word: None,
         }
     }
 }
@@ -147,6 +153,7 @@ fn reset_value(theme: &Theme, target: Target) -> Material {
 
 pub fn show(state: &mut State, ctx: &mut Context, info: &FrameInfo, area: Rect) {
     lens(state, ctx, area);
+    shape_card(state, ctx, area);
     preview(state, ctx, area);
     let panel = Rect::from_min_size(
         vec2(area.min.x, area.max.y - 14.0 - PANEL_HEIGHT),
@@ -318,13 +325,47 @@ fn lens(state: &mut State, ctx: &mut Context, area: Rect) {
         motion.value(),
         vec2(size.x * (1.0 + stretch.x - stretch.y * 0.6), size.y * (1.0 + stretch.y - stretch.x * 0.6)),
     );
-    let mut glass = Glass::new(body, Corner::Radius(state.size * 0.36), state.material);
+    let shape = lens_shape(state, ctx, body);
+    let plain = state.shape == 0;
+    let mut glass = Glass::group(vec![shape], state.material);
     glass.light_bend = (velocity.x / 2500.0).clamp(-0.5, 0.5);
     let backdrop = ctx.prepare_glass(Id::new("lens"), &mut glass, true);
     let label = ctx.text.layout("Drag me", &TextStyle::new(17.0).weight(Weight::Semibold));
     let mut painter = ctx.painter(layer, Rect::EVERYTHING);
     painter.glass(&glass);
-    painter.text_centered(body, &label, backdrop.surface().text_color(), 1.0);
+    if plain {
+        painter.text_centered(body, &label, backdrop.surface().text_color(), 1.0);
+    }
+}
+
+/// The outlines the lens can take.
+pub const SHAPES: [&str; 6] = ["Rounded", "Ellipse", "Star", "Hexagon", "Icon", "Text"];
+
+/// The lens in the outline picked on the shape card, over `body`.
+fn lens_shape(state: &mut State, ctx: &mut Context, body: Rect) -> GlassShape {
+    let square = Rect::from_center_size(body.center(), Vec2::splat(body.height() * 1.25));
+    match state.shape {
+        1 => GlassShape::ellipse(body),
+        2 => GlassShape::star(square, 5, 0.5, state.size * 0.05),
+        3 => GlassShape::regular_polygon(square, 6, state.size * 0.12),
+        4 => GlassShape::icon(square, Icon::Heart),
+        5 => {
+            let word = *state.word.get_or_insert_with(|| {
+                ctx.add_glass_text("Glass", &TextStyle::new(120.0).weight(Weight::Bold))
+            });
+            GlassShape::mask(word.fit(body.expand(body.height() * 0.3)), word)
+        }
+        _ => GlassShape::new(body, Corner::Radius(state.size * 0.36)),
+    }
+}
+
+/// A card in the top left corner to pick the outline of the lens.
+fn shape_card(state: &mut State, ctx: &mut Context, area: Rect) {
+    let card = Rect::from_min_size(area.min + vec2(0.0, 14.0), vec2(470.0, 92.0));
+    Panel::new("lab shape", card).padding(14.0).show(ctx, |ui| {
+        ui.subheading("Shape");
+        ui.add(Segmented::new(&mut state.shape, &SHAPES).width(440.0));
+    });
 }
 
 /// Four columns of sliders, one per parameter.

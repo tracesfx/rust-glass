@@ -51,6 +51,7 @@ pub mod input;
 pub mod material;
 pub mod paint;
 pub mod platform;
+pub(crate) mod sdf;
 pub mod text;
 pub mod theme;
 mod theme_io;
@@ -70,7 +71,7 @@ pub use geometry::{Rect, Vec2, rect, vec2};
 #[cfg(feature = "winit")]
 pub use host::{Options, WindowIcon, WinitInput, cursor_icon, run};
 pub use icon::Icon;
-pub use material::{Corner, Glass, GlassShape, Material};
+pub use material::{Corner, Glass, GlassMask, GlassShape, Material, ShapeKind};
 pub use paint::{ImageId, Painter};
 pub use platform::{ButtonOrder, Idiom, Platform};
 pub use theme::{RoleOverrides, Surface, SurfaceRole, Theme, Typography};
@@ -105,9 +106,9 @@ pub mod prelude {
     pub use crate::widgets::toggle::Toggle;
     pub use crate::widgets::window::Window;
     pub use crate::{
-        App, ButtonOrder, Color, Context, Corner, FrameInfo, Glass, GlassShape, Icon, Id, Idiom, ImageId,
-        Material, Order, Platform, Quality, Rect, Response, Sense, Surface, SurfaceRole, Theme, Typography,
-        Ui, Vec2, Widget, rect, vec2,
+        App, ButtonOrder, Color, Context, Corner, FrameInfo, Glass, GlassMask, GlassShape, Icon, Id, Idiom,
+        ImageId, Material, Order, Platform, Quality, Rect, Response, Sense, Surface, SurfaceRole, Theme,
+        Typography, Ui, Vec2, Widget, rect, vec2,
     };
     #[cfg(feature = "winit")]
     pub use crate::{Options, run};
