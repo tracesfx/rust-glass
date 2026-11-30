@@ -21,6 +21,11 @@ winit = ["dep:winit", "dep:accesskit_winit", "dep:arboard"]
 serde = ["dep:serde"]
 # Theme files in TOML: `Theme::from_toml`, `to_toml`, `load` and `save`.
 toml = ["serde", "dep:toml"]
+# PNG and JPEG decoding: `Context::load_image` and `load_image_file`.
+image = ["dep:image"]
+# Settings and window state saved as JSON in the configuration folder:
+# the `persist` module and `Options::remember_window`.
+persistence = ["serde", "dep:serde_json"]
 
 [dependencies]
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "wgsl"] }
@@ -33,6 +38,8 @@ unicode-segmentation = "1"
 log = "0.4"
 serde = { version = "1", features = ["derive"], optional = true }
 toml = { version = "1", optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
+serde_json = { version = "1", optional = true }
 
 # The window host and the clipboard are native only; on the web the
 # `winit` feature gives `WinitInput` and `cursor_icon`.

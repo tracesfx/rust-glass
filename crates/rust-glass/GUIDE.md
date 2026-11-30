@@ -16,6 +16,7 @@ How to build an app with rust-glass. Every Rust block on this page is compiled b
 - [Custom painting and your own widgets](#custom-painting-and-your-own-widgets)
 - [Animation and repainting](#animation-and-repainting)
 - [Keyboard, clipboard and links](#keyboard-clipboard-and-links)
+- [Settings that outlive the app](#settings-that-outlive-the-app)
 - [Accessibility](#accessibility)
 - [Testing without a window](#testing-without-a-window)
 - [Inside your own wgpu app](#inside-your-own-wgpu-app)
@@ -494,7 +495,7 @@ Popups flow like a drop of liquid, fitted frame by frame to the menus of iOS 27.
 
 ## Images and wallpaper
 
-`ctx.add_image(width, height, rgba)` uploads 8 bit RGBA pixels and returns an `ImageId`. Upload each image once, for example in `setup`, and free it with `ctx.remove_image(id)` when it is no longer needed. rust-glass does not decode files. The `image` crate does.
+`ctx.add_image(width, height, rgba)` uploads 8 bit RGBA pixels and returns an `ImageId`. Upload each image once, for example in `setup`, and free it with `ctx.remove_image(id)` when it is no longer needed. With the `image` feature, `ctx.load_image(&bytes)` decodes a PNG or JPEG and `ctx.load_image_file(path)` reads one from disk; both return an `ImageId` or an error that says what went wrong.
 
 ```rust
 use rust_glass::prelude::*;
@@ -935,6 +936,22 @@ fn quit(ctx: &mut Context) {
 Text fields undo with Ctrl+Z and redo with Ctrl+Shift+Z or Ctrl+Y (Command on macOS). Typing undoes a word at a time, while paste, cut and deleting a selection are steps of their own. When the app changes the text itself, the history of that field starts over.
 
 Input methods for Chinese, Japanese, Korean and other scripts work in every text field. The text being composed shows underlined at the caret, and the candidate window of the system opens next to it.
+
+## Settings that outlive the app
+
+With the `persistence` feature, `rust_glass::persist` saves small values as JSON in the configuration folder of the platform (`%APPDATA%`, `~/Library/Application Support` or `~/.config`), under a folder named after your app:
+
+```rust,ignore
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Settings { volume: f32, shuffle: bool }
+
+let mut settings: Settings = persist::load("my-app", "settings"); // default if missing or broken
+settings.volume = 0.8;
+persist::save("my-app", "settings", &settings)?;
+```
+
+`#[serde(default)]` lets an older file without a new field still load. Files are replaced in one step, so a crash while saving keeps the old one. `Options { remember_window: Some("my-app".into()), .. }` makes the window of `run` save its size, place and maximized state when the app ends and start with them next time. A theme saves with `theme.save(path)` (the `toml` feature).
 
 ## Accessibility
 

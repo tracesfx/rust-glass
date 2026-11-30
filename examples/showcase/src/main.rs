@@ -12,6 +12,8 @@
 //! frame, and `--only a,b` limits it to the clips named. `--quality full|reduced|low` renders them at that quality step.
 //! `--bench FILE` writes the frame budget, and `--compare BASE HEAD`
 //! fails when HEAD is more than 15 percent over the budget of BASE.
+//! `--quit-after SECONDS` closes the window after that time, for automated
+//! runs. The window remembers its size and place between runs.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -20,6 +22,7 @@ mod bench;
 mod capture;
 mod pages;
 
+use rust_glass::HostCommand;
 use rust_glass::prelude::*;
 
 use pages::Page;
@@ -52,6 +55,8 @@ pub struct Showcase {
     /// Draws the page across the whole window without the sidebar, as on a
     /// phone. The `--phone` renders use it.
     pub phone: bool,
+    /// Closes the window at this time, in seconds (`--quit-after`).
+    quit_after: Option<f64>,
 }
 
 impl Showcase {
@@ -67,6 +72,7 @@ impl Showcase {
             covers: Vec::new(),
             pages: pages::State::default(),
             phone: false,
+            quit_after: None,
         }
     }
 
@@ -167,6 +173,13 @@ impl App for Showcase {
     }
 
     fn update(&mut self, ctx: &mut Context, info: &FrameInfo) {
+        if let Some(at) = self.quit_after {
+            if ctx.time >= at {
+                ctx.host_commands.push(HostCommand::Close);
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(at - ctx.time));
+            }
+        }
         self.wallpaper(ctx);
         let screen = ctx.screen;
         if self.phone {
@@ -254,10 +267,17 @@ fn main() {
         (Some(dir), _, _) => capture::pages(&dir),
         (_, Some(dir), _) => capture::preview(&dir),
         (_, _, Some(dir)) => capture::motion(&dir),
-        _ => run(
-            Options { title: "rust-glass showcase".into(), size: (1180.0, 800.0), ..Default::default() },
-            Showcase::new(),
-        ),
+        _ => {
+            let mut app = Showcase::new();
+            app.quit_after = folder("--quit-after").and_then(|s| s.parse().ok());
+            let options = Options {
+                title: "rust-glass showcase".into(),
+                size: (1180.0, 800.0),
+                remember_window: Some("rust-glass-showcase".into()),
+                ..Default::default()
+            };
+            run(options, app)
+        }
     };
     if let Err(e) = result {
         eprintln!("{e}");

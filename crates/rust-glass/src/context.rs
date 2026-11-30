@@ -1341,6 +1341,32 @@ impl Context {
 
     // ----- misc -----
 
+    /// Decodes a PNG or JPEG image from `bytes` and adds it, as
+    /// [`Self::add_image`] does. Needs the `image` feature.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the bytes are not an image of a known format.
+    #[cfg(feature = "image")]
+    pub fn load_image(&mut self, bytes: &[u8]) -> Result<ImageId, String> {
+        let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?.to_rgba8();
+        let (w, h) = img.dimensions();
+        Ok(self.add_image(w, h, img.into_raw()))
+    }
+
+    /// Reads and decodes a PNG or JPEG file and adds it, as
+    /// [`Self::add_image`] does. Needs the `image` feature.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error naming the file when it cannot be read or decoded.
+    #[cfg(feature = "image")]
+    pub fn load_image_file(&mut self, path: impl AsRef<std::path::Path>) -> Result<ImageId, String> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.load_image(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
     /// Adds an image of `width` by `height` pixels in RGBA order, 8 bits per
     /// channel, and returns its id. Draw it with [`Ui::image`](crate::Ui::image)
     /// or [`Painter::image`](crate::Painter::image).

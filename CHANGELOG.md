@@ -57,6 +57,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - `Context::with_fonts` and `TextEngine::with_fonts` load font files before any text is shaped, for the browser, which has no system fonts. `TextEngine::add_font` makes a font the interface or monospace font when no font of that family is loaded.
 - A `rust-glass-egui` crate: `EguiGlass` draws an egui frame through `egui_wgpu` into a texture and rust-glass glass over it, so glass bends and adapts to egui widgets. `wants_pointer` and `wants_keyboard` say which input belongs to the glass. A GPU test checks that glass changes the egui picture only inside its outline.
 - `Context::wants_pointer` and `Context::wants_keyboard`, for hosts that share a window with another UI.
+- An `image` feature: `Context::load_image` decodes PNG and JPEG bytes and `Context::load_image_file` reads a file, each returning an `ImageId`.
+- A `persistence` feature: the `persist` module saves settings as JSON in the configuration folder of the platform (`load`, `save`, `config_dir`, files replaced in one step, defaults for missing or broken files), and `Options::remember_window` saves the size, place and maximized state of the window when the app ends and restores them at the next start. The showcase remembers its window, and `--quit-after SECONDS` closes it for automated runs.
 
 ### Changed
 - Breaking: `alert` lays out its buttons in `Theme::button_order`. On Windows the primary button comes first, as in WinUI dialogs; on macOS and Linux it stays last, as in Apple's and GNOME's guidelines. The returned index still points into the list passed in, which runs from the cancel button to the primary one.
@@ -79,6 +81,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 - `Quality::Auto` leaves out the first 15 timed frames after the window was idle, while the GPU clocks up, and steps down after six slow frames in a row instead of three. Before, nearly every animation that started from rest stepped down partway through, which took away shadows, rainbow edges and the smooth blur filter for two seconds and changed the look of every edge during the motion.
 - Breaking: `Corner` has a new variant, `Corner::Exact`, so a `match` on it needs an arm for it.
 - The window host moved from `app.rs` to its own module. `App::window_created` exists only with the `winit` feature.
+- Breaking: `Options` has a new field, `remember_window`, so a struct literal without `..` needs it.
 - Breaking: `Theme` has a new field, `roles`, so a theme built field by field needs `..Theme::default()`.
 - Built-in widgets ask the theme for the material of their role instead of reading `regular`, `clear`, `thick`, `lens`, `blob` and `blob_labels` directly. With no overrides they look the same as before, pixel for pixel in every showcase capture.
 - `GlassShape` has a `kind` field and is `Clone` but no longer `Copy`, as polygons keep their points in an `Arc`. `GlassShape::new` makes the same rounded rectangles as before, and they draw exactly as fast.

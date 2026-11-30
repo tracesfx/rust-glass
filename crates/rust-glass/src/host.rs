@@ -57,6 +57,11 @@ pub struct Options {
     /// Title bar background for the light and the dark theme. Windows 11
     /// only; elsewhere the system draws the title bar.
     pub title_bar_colors: Option<[Color; 2]>,
+    /// Saves the size, place and maximized state of the window when the app
+    /// ends and restores them at the next start, under this app name in the
+    /// configuration folder (see [`persist`](crate::persist)). Needs the
+    /// `persistence` feature; without it the name is ignored.
+    pub remember_window: Option<String>,
 }
 
 impl Default for Options {
@@ -71,6 +76,7 @@ impl Default for Options {
             icon: None,
             title_bar_follows_theme: true,
             title_bar_colors: None,
+            remember_window: None,
         }
     }
 }
@@ -176,9 +182,11 @@ pub fn run(options: Options, app: impl App + 'static) -> Result<(), String> {
 impl<A: App> Host<A> {
     fn create(&mut self, el: &ActiveEventLoop) -> Result<Live, String> {
         let o = &self.options;
+        let saved = saved_window(o);
+        let size = saved.map_or(o.size, |s| s.size);
         let attrs = Window::default_attributes()
             .with_title(&o.title)
-            .with_inner_size(LogicalSize::new(o.size.0, o.size.1))
+            .with_inner_size(LogicalSize::new(size.0, size.1))
             .with_min_inner_size(LogicalSize::new(o.min_size.0, o.min_size.1))
             // Shown after the first frame, so there is no flash.
             .with_visible(false);
@@ -192,6 +200,16 @@ impl<A: App> Host<A> {
             },
             None => attrs,
         };
+        let attrs = match saved {
+            Some(s) => {
+                let attrs = attrs.with_maximized(s.maximized);
+                match s.position {
+                    Some((x, y)) => attrs.with_position(winit::dpi::PhysicalPosition::new(x, y)),
+                    None => attrs,
+                }
+            }
+            None => attrs,
+        };
         let window = Arc::new(el.create_window(attrs).map_err(|e| e.to_string())?);
         let proxy = self.proxy.clone();
         self.ctx.set_waker(Waker::new(move || {
@@ -199,7 +217,9 @@ impl<A: App> Host<A> {
         }));
         // Must exist before the window is shown.
         let access = accesskit_winit::Adapter::with_event_loop_proxy(el, &window, self.proxy.clone());
-        fit_on_screen(&window);
+        if saved.is_none_or(|s| s.position.is_none()) {
+            fit_on_screen(&window);
+        }
         let instance = Gpu::instance();
         let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
         let gpu = Gpu::new(instance, Some(&surface), o.low_power)?;
@@ -387,6 +407,12 @@ impl<A: App> Host<A> {
 }
 
 impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        if let Some(l) = &self.live {
+            save_window(&self.options, &l.window);
+        }
+    }
+
     fn user_event(&mut self, _: &ActiveEventLoop, ev: HostEvent) {
         use accesskit_winit::WindowEvent as W;
         let ev = match ev {
@@ -506,6 +532,53 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
 }
 
 /// Center the window on its monitor, smaller if it would not fit.
+/// The size, place and state a window starts with when
+/// [`Options::remember_window`] found a saved state.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(feature = "persistence"), allow(dead_code))]
+struct SavedWindow {
+    size: (f32, f32),
+    position: Option<(i32, i32)>,
+    maximized: bool,
+}
+
+/// The window state saved under [`Options::remember_window`].
+#[cfg(feature = "persistence")]
+fn saved_window(o: &Options) -> Option<SavedWindow> {
+    let app = o.remember_window.as_deref()?;
+    let s: crate::persist::WindowState =
+        crate::persist::path(app, "window").and_then(|p| crate::persist::read(&p))?;
+    if !(s.size.0.is_finite() && s.size.1.is_finite()) {
+        return None;
+    }
+    // Never smaller than the smallest size, whatever the file says.
+    let size = (s.size.0.max(o.min_size.0), s.size.1.max(o.min_size.1));
+    Some(SavedWindow { size, position: s.position, maximized: s.maximized })
+}
+
+#[cfg(not(feature = "persistence"))]
+fn saved_window(_: &Options) -> Option<SavedWindow> {
+    None
+}
+
+/// Saves the state of `window` under [`Options::remember_window`].
+fn save_window(o: &Options, window: &Window) {
+    #[cfg(feature = "persistence")]
+    if let Some(app) = o.remember_window.as_deref() {
+        let size = window.inner_size().to_logical::<f32>(window.scale_factor());
+        let state = crate::persist::WindowState {
+            size: (size.width, size.height),
+            position: window.outer_position().ok().map(|p| (p.x, p.y)),
+            maximized: window.is_maximized(),
+        };
+        if let Err(e) = crate::persist::save(app, "window", &state) {
+            log::warn!("saving the window state: {e}");
+        }
+    }
+    #[cfg(not(feature = "persistence"))]
+    let _ = (o, window);
+}
+
 fn fit_on_screen(window: &Window) {
     let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) else { return };
     let (area, at) = (m.size(), m.position());

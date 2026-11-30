@@ -8,5 +8,5 @@ publish = false
 default-run = "showcase"
 
 [dependencies]
-rust-glass = { path = "../../crates/rust-glass", features = ["toml"] }
+rust-glass = { path = "../../crates/rust-glass", features = ["toml", "persistence"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

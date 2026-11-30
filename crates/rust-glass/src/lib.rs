@@ -51,6 +51,8 @@ pub mod icon;
 pub mod input;
 pub mod material;
 pub mod paint;
+#[cfg(feature = "persistence")]
+pub mod persist;
 pub mod platform;
 pub(crate) mod sdf;
 pub mod text;
