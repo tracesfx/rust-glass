@@ -2,7 +2,7 @@
 
 Goal from the user: fork rust-glass and implement all eight suggested changes so it can serve as a reusable Liquid Glass UI toolkit for any future app. Subagents and anything in the cloud environment are allowed.
 
-Repo: `/home/user/rust-glass` (cloned from https://github.com/masterkpg/rust-glass, release v0.4.0, commit 92ca11a). Work branch: `glass-kit`. **Nothing is pushed.** `gh` has no valid token, and the user has no GitHub fork yet. Ask the user for a fork URL or push access before the container is reclaimed.
+Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (upstream, remote `origin`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `fork`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push fork <branch>`. Never push to `origin`, which is the upstream author's repo.
 
 ## Environment setup (already done in this container, redo in a new one)
 
