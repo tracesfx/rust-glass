@@ -774,8 +774,8 @@ pub struct Renderer {
     sprites: wgpu::Texture,
     atlas_layout: wgpu::BindGroupLayout,
     atlas_group: wgpu::BindGroup,
-    images: HashMap<u32, (wgpu::Texture, wgpu::BindGroup)>,
-    next_image: u32,
+    /// Images by id, with the texture when the renderer owns it.
+    images: HashMap<u32, (Option<wgpu::Texture>, wgpu::BindGroup)>,
     targets: Option<Targets>,
     probes: wgpu::Buffer,
     stats: wgpu::Buffer,
@@ -804,8 +804,12 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new(gpu: &Gpu, output: wgpu::TextureFormat) -> Self {
-        let device = gpu.device.clone();
-        let queue = gpu.queue.clone();
+        Self::with_device(&gpu.device, &gpu.queue, output)
+    }
+
+    pub fn with_device(device: &wgpu::Device, queue: &wgpu::Queue, output: wgpu::TextureFormat) -> Self {
+        let device = device.clone();
+        let queue = queue.clone();
 
         let common = include_str!("common.wgsl");
         let module = |label: &str, src: String| {
@@ -1081,7 +1085,6 @@ impl Renderer {
             atlas_layout,
             atlas_group,
             images: HashMap::new(),
-            next_image: 0,
             targets: None,
             probes,
             stats,
@@ -1101,7 +1104,7 @@ impl Renderer {
             auto: AutoQuality::default(),
             frame_stats: FrameStats::default(),
         };
-        r.add_image(1, 1, &[255; 4]);
+        r.add_image_at(ImageId(0), 1, 1, &[255; 4]);
         r
     }
 
@@ -1147,8 +1150,46 @@ impl Renderer {
         device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout, entries: &entries })
     }
 
-    /// Upload an RGBA8 image (not premultiplied).
-    pub fn add_image(&mut self, w: u32, h: u32, rgba: &[u8]) -> ImageId {
+    /// Uploads the images added to and removes the images removed from `ctx`
+    /// since the last frame, and the glyphs it laid out.
+    pub fn sync(&mut self, ctx: &mut crate::context::Context) {
+        use crate::context::ImageSource;
+        for u in ctx.uploads.drain(..) {
+            match u.source {
+                ImageSource::Pixels { w, h, rgba } => self.add_image_at(u.id, w, h, &rgba),
+                ImageSource::Texture(view) => self.add_texture_at(u.id, &view),
+            }
+        }
+        for id in ctx.removed_images.drain(..) {
+            self.remove_image(id);
+        }
+        if std::mem::take(&mut ctx.textures_changed) {
+            self.damage.valid = false;
+        }
+        self.upload_atlas(&mut ctx.text);
+    }
+
+    /// Uses a texture of the app as the image `id`.
+    pub fn add_texture_at(&mut self, id: ImageId, view: &wgpu::TextureView) {
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("texture"),
+            layout: &self.image_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(view),
+            }],
+        });
+        self.images.insert(id.0, (None, group));
+        self.damage.valid = false;
+    }
+
+    /// Draws everything again on the next frame.
+    pub fn invalidate(&mut self) {
+        self.damage.valid = false;
+    }
+
+    /// Upload an RGBA8 image (not premultiplied) as the image `id`.
+    pub fn add_image_at(&mut self, id: ImageId, w: u32, h: u32, rgba: &[u8]) {
         assert_eq!(rgba.len(), (w * h * 4) as usize, "image data does not match its size");
         let levels = 32 - w.max(h).max(1).leading_zeros();
         let t = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -1179,10 +1220,7 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(&t.create_view(&Default::default())),
             }],
         });
-        let id = self.next_image;
-        self.next_image += 1;
-        self.images.insert(id, (t, group));
-        ImageId(id)
+        self.images.insert(id.0, (Some(t), group));
     }
 
     pub fn remove_image(&mut self, id: ImageId) {

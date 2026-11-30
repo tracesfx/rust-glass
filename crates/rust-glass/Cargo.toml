@@ -11,15 +11,25 @@ readme = "../../README.md"
 keywords = ["gui", "ui", "glass", "wgpu", "immediate-mode"]
 categories = ["gui", "graphics"]
 
+[features]
+default = ["winit"]
+# The window host: `run`, `Options` and `WinitInput`. Leave it out with
+# `default-features = false` to draw only into textures of your own app
+# through `GlassRenderer`.
+winit = ["dep:winit", "dep:accesskit_winit", "dep:arboard"]
+
 [dependencies]
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "wgsl"] }
-winit = "0.30.13"
+winit = { version = "0.30.13", optional = true }
 accesskit = "0.25.2"
-accesskit_winit = "0.34.2"
+accesskit_winit = { version = "0.34.2", optional = true }
 cosmic-text = "0.19"
 zeno = "0.3.3"
 bytemuck = { version = "1.25", features = ["derive"] }
 pollster = "1"
-arboard = { version = "3", default-features = false }
+arboard = { version = "3", default-features = false, optional = true }
 unicode-segmentation = "1"
 log = "0.4"
+
+[dev-dependencies]
+pollster = "1"

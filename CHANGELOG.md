@@ -4,6 +4,18 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- `GlassRenderer` draws rust-glass into textures of an app that owns its wgpu device: a game, an editor, or an app with its own event loop. `FrameInput` carries the size, scale, time and events of a frame. `GlassRenderer::run_ui` takes a closure, `run_app` an `App`.
+- `Context::add_texture`, `replace_texture` and `texture_changed` draw a texture of the app like an image, so glass bends a 3D scene or a video.
+- `WinitInput` turns winit window events into rust-glass events, and `cursor_icon` maps the cursor, for apps that run winit themselves.
+- `Waker::new` and `Context::set_waker` let an embedding app decide what wakes its loop. `accessibility::from_accesskit_event` turns AccessKit requests into events.
+- The `winit` feature, on by default, holds the window host (`run`, `Options`, `WinitInput`). Without it rust-glass does not depend on winit, its AccessKit adapter or the clipboard crate.
+- `wgpu` is re-exported.
+- `examples/embedded`: a wgpu app with its own window and animated scene, and a glass HUD over it.
+
+### Changed
+- The window host moved from `app.rs` to its own module. `App::window_created` exists only with the `winit` feature.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added

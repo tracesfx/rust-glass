@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use crate::context::{Id, Order};
 use crate::geometry::Rect;
+use crate::input::Event;
 
 /// What kind of element a node is. Screen readers announce it with the label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -360,8 +361,17 @@ pub(crate) fn tree(
     }
 }
 
-/// Translate a request from AccessKit. Returns `None` for actions no widget
-/// handles.
+/// Translates a request from AccessKit into an event for the next frame.
+/// Returns `None` for actions no widget handles.
+///
+/// An app that embeds rust-glass with its own AccessKit adapter pushes the
+/// result as [`Event::Access`](crate::input::Event::Access), and gives the
+/// adapter [`Context::access_update`](crate::Context::access_update) after
+/// each frame.
+pub fn from_accesskit_event(req: &accesskit::ActionRequest) -> Option<Event> {
+    from_accesskit(req).map(|(id, a)| Event::Access(id, a))
+}
+
 pub(crate) fn from_accesskit(req: &accesskit::ActionRequest) -> Option<(Id, Action)> {
     use accesskit::{Action as A, ActionData as D};
     let id = Id(req.target_node.0);

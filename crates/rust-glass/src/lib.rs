@@ -40,9 +40,12 @@ pub mod animation;
 pub mod app;
 pub mod color;
 pub mod context;
+pub mod embed;
 pub mod geometry;
 pub(crate) mod gpu;
 pub mod headless;
+#[cfg(feature = "winit")]
+mod host;
 pub mod icon;
 pub mod input;
 pub mod material;
@@ -57,16 +60,21 @@ pub mod widgets;
 #[doc = include_str!("../GUIDE.md")]
 pub mod guide {}
 
-pub use app::{App, FrameInfo, FrameStats, FrameTimes, Options, Quality, WindowIcon, run};
+pub use app::{App, FrameInfo, FrameStats, FrameTimes, Quality};
 pub use color::Color;
-pub use context::{Context, Id, Order, Response, Sense, Waker};
+pub use context::{Context, Cursor, HostCommand, Id, Order, Response, Sense, Waker};
+pub use embed::{FrameInput, GlassRenderer};
 pub use geometry::{Rect, Vec2, rect, vec2};
+#[cfg(feature = "winit")]
+pub use host::{Options, WindowIcon, WinitInput, cursor_icon, run};
 pub use icon::Icon;
 pub use material::{Corner, Glass, GlassShape, Material};
 pub use paint::{ImageId, Painter};
 pub use theme::{Surface, Theme};
 pub use ui::{Ui, Widget};
+pub use wgpu;
 /// The windowing library rust-glass runs on, for [`App::window_created`].
+#[cfg(feature = "winit")]
 pub use winit;
 
 /// Everything an app usually needs: `use rust_glass::prelude::*;`
@@ -93,7 +101,9 @@ pub mod prelude {
     pub use crate::widgets::toggle::Toggle;
     pub use crate::widgets::window::Window;
     pub use crate::{
-        App, Color, Context, Corner, FrameInfo, Glass, GlassShape, Icon, Id, ImageId, Material, Options,
-        Order, Quality, Rect, Response, Sense, Surface, Theme, Ui, Vec2, Widget, rect, run, vec2,
+        App, Color, Context, Corner, FrameInfo, Glass, GlassShape, Icon, Id, ImageId, Material, Order,
+        Quality, Rect, Response, Sense, Surface, Theme, Ui, Vec2, Widget, rect, vec2,
     };
+    #[cfg(feature = "winit")]
+    pub use crate::{Options, run};
 }
