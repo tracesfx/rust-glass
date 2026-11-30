@@ -4,7 +4,13 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+- Faster start on Windows, measured on an RTX 3060: the text engine loads a fixed list of platform fonts (`FontSet::Platform`, the new default) instead of scanning every installed font. Start-up of the text engine went from about 115 ms to 5 ms, and the first frame's text from about 215 ms to under 10 ms, since font matching no longer runs over hundreds of faces. `FontSet::System` keeps the old behavior; macOS and Linux still scan, as they have no list yet.
+- The renderer compiles its pipelines on several threads at once. With DirectX 12 and FXC this cuts start-up from about 3.2 to 2.1 seconds; Vulkan compiles fast either way.
+
 ### Added
+- `FontSet`, `TextEngine::with_font_set`, `Context::with_font_set` and `Options::fonts`.
+- `Options::present_mode`. On NVIDIA with Vulkan, `Mailbox` sets the swapchain up in about 20 ms instead of about 270 ms and uses about 45 MB less memory.
 - `Platform`, `Idiom` and `ButtonOrder`, and the theme settings built on them: `Theme::platform`, `Theme::idiom`, `Theme::button_order` and `Theme::long_press`. Each starts from the platform the app is built for and can be changed at any time; `Theme::set_platform` switches the platform together with its button order. The Settings page of the showcase previews each platform and idiom.
 - A press held still for `Theme::long_press` (0.5 seconds, as in UIKit and Flutter) opens context menus. With `Idiom::Desktop` this applies to touch screens, as Windows does; with `Idiom::Touch` to every press. A press that turned into a long press clicks nothing when it ends.
 - With `Idiom::Touch` every control reacts within at least 44 by 44 points around its center, the default control size of iOS in Apple's guidelines.

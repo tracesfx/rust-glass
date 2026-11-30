@@ -1004,50 +1004,83 @@ impl Renderer {
             })
         };
         use wgpu::PrimitiveTopology::{TriangleList, TriangleStrip};
-        let shape_pipe = pipe(
-            "shape",
-            &pipe_layout(&[Some(&shape_layout), Some(&atlas_layout), Some(&image_layout)]),
-            &shape_mod,
-            ("vs", "fs"),
-            TriangleStrip,
-            SCENE_FORMAT,
-            Some(premultiplied),
-            &[],
-        );
+        let shape_pl = pipe_layout(&[Some(&shape_layout), Some(&atlas_layout), Some(&image_layout)]);
         let glass_pl = pipe_layout(&[Some(&glass_layout), Some(&backdrop_layout)]);
-        let glass_pipe = pipe(
-            "glass",
-            &glass_pl,
-            &glass_mod,
-            ("vs", "fs"),
-            TriangleStrip,
-            SCENE_FORMAT,
-            Some(premultiplied),
-            &[],
-        );
-        let half_pipe = pipe(
-            "glass half",
-            &glass_pl,
-            &glass_mod,
-            ("vs_half", "fs_half"),
-            TriangleStrip,
-            HALF_FORMAT,
-            None,
-            &[],
-        );
         let blur_pl = pipe_layout(&[Some(&blur_layout)]);
-        let blur_pipe =
-            pipe("blur", &blur_pl, &blur_mod, ("vs", "fs"), TriangleList, SCENE_FORMAT, None, &[]);
-        let present_pipe =
-            pipe("present", &blur_pl, &blur_mod, ("vs", "present"), TriangleList, output, None, &[]);
-        let stats_pipe = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("stats"),
-            layout: Some(&pipe_layout(&[Some(&stats_layout)])),
-            module: &stats_mod,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let stats_pl = pipe_layout(&[Some(&stats_layout)]);
+        let shape = || {
+            pipe(
+                "shape",
+                &shape_pl,
+                &shape_mod,
+                ("vs", "fs"),
+                TriangleStrip,
+                SCENE_FORMAT,
+                Some(premultiplied),
+                &[],
+            )
+        };
+        let glass = || {
+            pipe(
+                "glass",
+                &glass_pl,
+                &glass_mod,
+                ("vs", "fs"),
+                TriangleStrip,
+                SCENE_FORMAT,
+                Some(premultiplied),
+                &[],
+            )
+        };
+        let half = || {
+            pipe(
+                "glass half",
+                &glass_pl,
+                &glass_mod,
+                ("vs_half", "fs_half"),
+                TriangleStrip,
+                HALF_FORMAT,
+                None,
+                &[],
+            )
+        };
+        let blur = || pipe("blur", &blur_pl, &blur_mod, ("vs", "fs"), TriangleList, SCENE_FORMAT, None, &[]);
+        let present =
+            || pipe("present", &blur_pl, &blur_mod, ("vs", "present"), TriangleList, output, None, &[]);
+        let stats = || {
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("stats"),
+                layout: Some(&stats_pl),
+                module: &stats_mod,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        // Pipelines compile at the same time on native targets. On DirectX 12
+        // each one goes through the shader compiler, which takes long enough
+        // (seconds with FXC) that one at a time is most of the start-up.
+        #[cfg(not(target_arch = "wasm32"))]
+        let (shape_pipe, glass_pipe, half_pipe, blur_pipe, present_pipe, stats_pipe) =
+            std::thread::scope(|s| {
+                let glass = s.spawn(glass);
+                let half = s.spawn(half);
+                let shape = s.spawn(shape);
+                let stats = s.spawn(stats);
+                let (blur, present) = (blur(), present());
+                let join = "a pipeline thread panicked";
+                (
+                    shape.join().expect(join),
+                    glass.join().expect(join),
+                    half.join().expect(join),
+                    blur,
+                    present,
+                    stats.join().expect(join),
+                )
+            });
+        #[cfg(target_arch = "wasm32")]
+        let (shape_pipe, glass_pipe, half_pipe, blur_pipe, present_pipe, stats_pipe) =
+            (shape(), glass(), half(), blur(), present(), stats());
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("linear"),

@@ -381,6 +381,12 @@ impl Context {
         Self::with_text(TextEngine::with_fonts(fonts))
     }
 
+    /// Makes a context whose text engine starts with the installed fonts
+    /// named by `set`; see [`FontSet`](crate::text::FontSet).
+    pub fn with_font_set(set: crate::text::FontSet) -> Self {
+        Self::with_text(TextEngine::with_font_set(set, Vec::new()))
+    }
+
     fn with_text(text: TextEngine) -> Self {
         Self {
             input: Input::new(),

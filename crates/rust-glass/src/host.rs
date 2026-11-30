@@ -62,6 +62,16 @@ pub struct Options {
     /// configuration folder (see [`persist`](crate::persist)). Needs the
     /// `persistence` feature; without it the name is ignored.
     pub remember_window: Option<String>,
+    /// Which installed fonts the text engine loads at start. The default,
+    /// [`FontSet::Platform`](crate::text::FontSet::Platform), is a fixed list
+    /// that loads in a few milliseconds.
+    pub fonts: crate::text::FontSet,
+    /// Present mode of the window's swapchain, used when the adapter
+    /// supports it; `None` follows [`Self::vsync`]. On NVIDIA with Vulkan,
+    /// `Mailbox` sets up in about 20 ms where the default takes about 270 ms,
+    /// and uses about 45 MB less memory. Mailbox does not wait for the
+    /// display, so an app that animates continuously draws as fast as it can.
+    pub present_mode: Option<wgpu::PresentMode>,
 }
 
 impl Default for Options {
@@ -77,6 +87,8 @@ impl Default for Options {
             title_bar_follows_theme: true,
             title_bar_colors: None,
             remember_window: None,
+            fonts: crate::text::FontSet::Platform,
+            present_mode: None,
         }
     }
 }
@@ -156,7 +168,7 @@ pub fn run(options: Options, app: impl App + 'static) -> Result<(), String> {
     let el = EventLoop::<HostEvent>::with_user_event().build().map_err(|e| e.to_string())?;
     let mut host = Host {
         app,
-        ctx: Context::new(),
+        ctx: Context::with_font_set(options.fonts),
         options,
         live: None,
         proxy: el.create_proxy(),
@@ -238,6 +250,9 @@ impl<A: App> Host<A> {
         config.present_mode =
             if o.vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
         config.desired_maximum_frame_latency = 1;
+        if let Some(mode) = o.present_mode.filter(|m| caps.present_modes.contains(m)) {
+            config.present_mode = mode;
+        }
         surface.configure(&gpu.device, &config);
         let renderer = Renderer::new(&gpu, format);
         log::info!("rendering on {}", gpu.describe());

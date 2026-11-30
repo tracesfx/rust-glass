@@ -222,6 +222,98 @@ enum Key {
     Icon(Icon, u32, u16),
 }
 
+/// Which installed fonts the text engine starts with.
+///
+/// Scanning every installed font is slow on Windows: about 115 ms to read the
+/// font folder, and then about 200 ms more spread over the first frames, as
+/// each new combination of family and weight is matched against hundreds of
+/// faces. [`FontSet::Platform`] loads a fixed list of files instead, which
+/// takes a few milliseconds and still covers the scripts of the world.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FontSet {
+    /// The interface, monospace, symbol, emoji and fallback fonts that ship
+    /// with the platform, loaded by file name. On Windows this is Segoe UI
+    /// and its fallbacks for Chinese, Japanese, Korean, Indic, Thai and other
+    /// scripts. Where no list is known (macOS, Linux) it is the same as
+    /// [`FontSet::System`].
+    #[default]
+    Platform,
+    /// Every installed font, found by scanning the font folders.
+    System,
+    /// No installed fonts: only the files given to
+    /// [`TextEngine::with_font_set`] or [`TextEngine::add_font`].
+    None,
+}
+
+impl FontSet {
+    fn load(self, db: &mut fontdb::Database) {
+        match self {
+            FontSet::None => {}
+            FontSet::System => db.load_system_fonts(),
+            FontSet::Platform => {
+                if !load_platform_fonts(db) {
+                    db.load_system_fonts();
+                }
+            }
+        }
+    }
+}
+
+/// Loads the fixed list of platform fonts. Returns `false` when the platform
+/// has no list or its interface font is missing.
+#[cfg(windows)]
+fn load_platform_fonts(db: &mut fontdb::Database) -> bool {
+    let dir = std::env::var_os("WINDIR").map_or_else(
+        || std::path::PathBuf::from("C:\\Windows\\Fonts"),
+        |w| std::path::Path::new(&w).join("Fonts"),
+    );
+    let load = |db: &mut fontdb::Database, file: &str| {
+        let path = dir.join(file);
+        path.exists() && db.load_font_file(path).is_ok()
+    };
+    // Windows 11 has the variable Segoe UI; Windows 10 the static files.
+    let mut interface = load(db, "SegUIVar.ttf");
+    if !interface {
+        for f in ["segoeui.ttf", "seguisb.ttf", "segoeuib.ttf", "segoeuil.ttf"] {
+            interface |= load(db, f);
+        }
+    }
+    if !interface {
+        return false;
+    }
+    for f in [
+        // Monospace.
+        "CascadiaMono.ttf",
+        "consola.ttf",
+        // Symbols and emoji.
+        "seguisym.ttf",
+        "seguiemj.ttf",
+        // Fallbacks by script, the same families Windows itself falls back to.
+        "msyh.ttc",     // Chinese, simplified
+        "msjh.ttc",     // Chinese, traditional
+        "YuGothM.ttc",  // Japanese
+        "malgun.ttf",   // Korean
+        "Nirmala.ttc",  // Indic
+        "LeelawUI.ttf", // Thai, Lao, Khmer
+        "ebrima.ttf",   // African scripts
+        "gadugi.ttf",   // Cherokee, Canadian syllabics
+        "mmrtext.ttf",  // Myanmar
+        "sylfaen.ttf",  // Armenian, Georgian
+        "himalaya.ttf", // Tibetan
+        "monbaiti.ttf", // Mongolian
+        "seguihis.ttf", // Historic scripts
+        "tahoma.ttf",   // Wide Latin, Greek, Cyrillic, Hebrew, Arabic
+    ] {
+        load(db, f);
+    }
+    true
+}
+
+#[cfg(not(windows))]
+fn load_platform_fonts(_db: &mut fontdb::Database) -> bool {
+    false
+}
+
 /// Lays out text and keeps the fonts. Reach it through
 /// [`Context::text`](crate::Context::text).
 pub struct TextEngine {
@@ -259,20 +351,27 @@ impl Default for TextEngine {
 }
 
 impl TextEngine {
-    /// Loads the system fonts and picks the interface font of the platform.
-    /// In the browser there are no system fonts: use [`Self::with_fonts`].
+    /// Loads the platform's fonts ([`FontSet::Platform`]) and picks its
+    /// interface font. In the browser there are no system fonts: use
+    /// [`Self::with_fonts`].
     pub fn new() -> Self {
-        Self::with_fonts(Vec::new())
+        Self::with_font_set(FontSet::default(), Vec::new())
     }
 
-    /// Loads the system fonts and the font files in `fonts`. The interface
-    /// and monospace fonts are those of the platform if it has them, or else
-    /// the first of `fonts` of each kind. In the browser, where there are no
-    /// system fonts, text needs at least one font here: shaping text without
-    /// any font panics.
+    /// Loads the platform's fonts ([`FontSet::Platform`]) and the font files
+    /// in `fonts`. The interface and monospace fonts are those of the
+    /// platform if it has them, or else the first of `fonts` of each kind. In
+    /// the browser, where there are no system fonts, text needs at least one
+    /// font here: shaping text without any font panics.
     pub fn with_fonts(fonts: Vec<Vec<u8>>) -> Self {
+        Self::with_font_set(FontSet::default(), fonts)
+    }
+
+    /// Loads the system fonts named by `set` and the font files in `fonts`,
+    /// as [`Self::with_fonts`] does.
+    pub fn with_font_set(set: FontSet, fonts: Vec<Vec<u8>>) -> Self {
         let mut db = fontdb::Database::new();
-        db.load_system_fonts();
+        set.load(&mut db);
         let system = db.len();
         for f in fonts {
             db.load_font_data(f);
