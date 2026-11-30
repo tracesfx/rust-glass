@@ -2,7 +2,7 @@
 
 Goal from the user: fork rust-glass and implement all eight suggested changes so it can serve as a reusable Liquid Glass UI toolkit for any future app. Subagents and anything in the cloud environment are allowed.
 
-Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (remote `upstream`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `origin`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push origin <branch>`. **As of the 2026-11-30 run, the commits from 4c142e8 back to the rebase (everything listed below as done in that run) could not be pushed: the session's git proxy refused tracesfx/rust-glass with 403 because the repository was not in the session's sources.** They were handed to the user as a git bundle; see "Getting the unpushed work" below. Never push to `upstream`, which is the upstream author's repo.
+Repo: `/home/user/rust-glass`. It was cloned from https://github.com/masterkpg/rust-glass (remote `upstream`, release v0.4.0, commit 92ca11a). **The user's fork is https://github.com/tracesfx/rust-glass (remote `origin`).** `glass-kit`, the three `wip/*` branches and upstream `main` are pushed there. Push new commits with `git push origin <branch>`. **None of the commits of the 2026-11-30 run (the rebase through the last handoff commit) could be pushed: the session's git proxy refused tracesfx/rust-glass with 403 because the repository was not in the session's sources.** They were handed to the user as a git bundle; see "Getting the unpushed work" below. Never push to `upstream`, which is the upstream author's repo.
 
 ## Environment setup (already done in this container, redo in a new one)
 
