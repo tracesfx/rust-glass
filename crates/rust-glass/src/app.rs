@@ -72,7 +72,7 @@ impl Peaks {
     }
 }
 
-/// Your application. [`run`] calls it to draw each frame.
+/// Your application. [`run`](crate::run) calls it to draw each frame.
 pub trait App {
     /// Called once, before the first frame. Load images here.
     fn setup(&mut self, _ctx: &mut Context) {}

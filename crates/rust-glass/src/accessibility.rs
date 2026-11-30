@@ -4,7 +4,7 @@
 //! they are drawn. Nothing is collected until a screen reader asks for the
 //! tree, so an app without one pays nothing. The window host passes the tree
 //! to the platform through AccessKit and turns requests from the screen
-//! reader into [`Event::Access`](crate::input::Event::Access) input.
+//! reader into [`Event::Access`] input.
 
 use std::collections::HashSet;
 
@@ -180,7 +180,7 @@ impl Node {
 }
 
 /// A request from assistive technology. Arrives as
-/// [`Event::Access`](crate::input::Event::Access) and is applied by the widget
+/// [`Event::Access`] and is applied by the widget
 /// it targets.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
@@ -365,7 +365,7 @@ pub(crate) fn tree(
 /// Returns `None` for actions no widget handles.
 ///
 /// An app that embeds rust-glass with its own AccessKit adapter pushes the
-/// result as [`Event::Access`](crate::input::Event::Access), and gives the
+/// result as [`Event::Access`], and gives the
 /// adapter [`Context::access_update`](crate::Context::access_update) after
 /// each frame.
 pub fn from_accesskit_event(req: &accesskit::ActionRequest) -> Option<Event> {
