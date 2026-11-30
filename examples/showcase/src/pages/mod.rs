@@ -1,6 +1,7 @@
 //! The pages of the showcase. Each module draws one page and owns its state.
 
 mod buttons;
+mod containers;
 mod controls;
 mod feedback;
 pub mod inbox;
@@ -27,6 +28,7 @@ pub enum Page {
     Buttons,
     Controls,
     Selection,
+    Containers,
     Text,
     Menus,
     Feedback,
@@ -37,12 +39,13 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 13] = [
         Page::Player,
         Page::Inbox,
         Page::Buttons,
         Page::Controls,
         Page::Selection,
+        Page::Containers,
         Page::Text,
         Page::Menus,
         Page::Feedback,
@@ -53,12 +56,13 @@ impl Page {
     ];
 
     /// Icon and title of every page, for the sidebar.
-    pub const NAVIGATION: [(Icon, &'static str); 12] = [
+    pub const NAVIGATION: [(Icon, &'static str); 13] = [
         (Icon::Music, "Player"),
         (Icon::Mail, "Inbox"),
         (Icon::Drop, "Buttons"),
         (Icon::Sliders, "Sliders & Switches"),
         (Icon::Layers, "Segments & Tabs"),
+        (Icon::Folder, "Containers & Layout"),
         (Icon::Keyboard, "Text Fields"),
         (Icon::Ellipsis, "Menus & Pickers"),
         (Icon::Bell, "Feedback"),
@@ -99,6 +103,7 @@ pub struct State {
     buttons: buttons::State,
     controls: controls::State,
     selection: selection::State,
+    containers: containers::State,
     text: text::State,
     menus: menus::State,
     feedback: feedback::State,
@@ -119,6 +124,7 @@ impl Default for State {
             buttons: Default::default(),
             controls: Default::default(),
             selection: Default::default(),
+            containers: Default::default(),
             text: Default::default(),
             menus: Default::default(),
             feedback: Default::default(),
@@ -172,6 +178,7 @@ fn scrolling_page(state: &mut State, ctx: &mut Context, area: Rect, page: Page) 
                 Page::Buttons => buttons::show(&mut state.buttons, marks, ui),
                 Page::Controls => controls::show(&mut state.controls, marks, ui),
                 Page::Selection => selection::show(&mut state.selection, marks, ui),
+                Page::Containers => containers::show(&mut state.containers, marks, ui),
                 Page::Text => text::show(&mut state.text, ui),
                 Page::Menus => menus::show(&mut state.menus, marks, ui),
                 Page::Feedback => feedback::show(&mut state.feedback, marks, ui),

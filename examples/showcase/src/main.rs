@@ -128,7 +128,7 @@ impl Showcase {
                 self.page = Page::ALL[index];
             }
             let footer =
-                Rect { min: vec2(ui.max_rect.min.x, ui.max_rect.max.y - 190.0), max: ui.max_rect.max };
+                Rect { min: vec2(ui.max_rect.min.x, ui.max_rect.max.y - 146.0), max: ui.max_rect.max };
             ui.in_rect("footer", footer, |ui| {
                 ui.spacing = 6.0;
                 ui.separator();
@@ -137,10 +137,10 @@ impl Showcase {
                 if ui.slider(&mut tint, 0.0..=1.0).changed() {
                     ui.ctx.theme.glass_tint = tint;
                 }
-                ui.caption("Appearance");
+                // Appearance and wallpaper go without captions, so the
+                // pages above fit in the smallest window.
                 let width = ui.available_width();
                 ui.add(Segmented::new(&mut self.appearance, &["Auto", "Light", "Dark"]).width(width));
-                ui.caption("Wallpaper");
                 let mut names: Vec<&str> = art::WALLPAPERS.iter().map(|w| w.name).collect();
                 if self.wallpaper == art::WALLPAPERS.len() {
                     names.push("Dropped image");

@@ -18,12 +18,28 @@ use crate::widgets::thumb::{ThumbFlex, drag_target, load_thumb, store_thumb, thu
 pub struct TabBar<'a> {
     selected: &'a mut usize,
     tabs: &'a [(Icon, &'a str)],
+    badges: &'a [(usize, &'a str)],
 }
 
 impl<'a> TabBar<'a> {
     /// Creates a tab bar with an icon and a label per tab.
     pub fn new(selected: &'a mut usize, tabs: &'a [(Icon, &'a str)]) -> Self {
-        Self { selected, tabs }
+        Self { selected, tabs, badges: &[] }
+    }
+
+    /// Shows a small red badge on some tabs, as pairs of the index of the
+    /// tab and the text, such as a count. An empty text shows a dot.
+    ///
+    /// ```
+    /// # use rust_glass::prelude::*;
+    /// # fn f(ctx: &mut Context, tab: &mut usize) {
+    /// let tabs = [(Icon::Mail, "Mail"), (Icon::Calendar, "Calendar")];
+    /// TabBar::new(tab, &tabs).badges(&[(0, "3")]).show_at(ctx, Id::new("tabs"), vec2(300.0, 500.0));
+    /// # }
+    /// ```
+    pub fn badges(mut self, badges: &'a [(usize, &'a str)]) -> Self {
+        self.badges = badges;
+        self
     }
 
     /// Shows the bar centered on `center`, above the content. Returns `true`
@@ -73,6 +89,9 @@ impl<'a> TabBar<'a> {
             let cell = Rect::from_center_size(vec2(ox + at(i), center.y), pill);
             if let Some(node) = ctx.access_node(tid, Role::Tab, cell, layer) {
                 node.label(tab.1).selected(*self.selected == i);
+                if let Some((_, b)) = self.badges.iter().find(|b| b.0 == i) {
+                    node.value(*b);
+                }
             }
         }
         let changed = before != *self.selected;
@@ -171,6 +190,11 @@ impl<'a> TabBar<'a> {
             Feather { left: 6.0, top: 6.0, right: 6.0, bottom: 6.0 },
         );
         p.with_mask(over, |p| p.glass(&warp));
+        // Badges sit on top of everything, at the top right of the icon.
+        for (i, text) in self.badges.iter().filter(|b| b.0 < n) {
+            let at = vec2(to_x(at(*i)) + 13.0, center.y - 19.0);
+            crate::widgets::badge::paint_badge(&mut p, at, text, 1.0);
+        }
         if ctx.shows_focus(id) {
             let mut p = ctx.painter(layer, Rect::EVERYTHING);
             p.stroke(body.expand(3.5), Corner::Capsule, 2.5, accent);

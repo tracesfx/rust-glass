@@ -23,7 +23,7 @@ Done:
 
 #### 2. Glass container
 Several shapes that merge and split as one surface, with ids that morph between states. `Glass::group` and `Context::morph` are the start.
-- [ ] Container with a merge distance, union by id and morph by id from frame to frame
+- [x] `GlassContainer`: shapes keyed by id that merge within a spacing, split off and flow back in, and move on springs to a new place (fork, 2026-11-30)
 - [ ] `Glass::shapes` as an inline list for one or two shapes, so glass stops allocating every frame (breaking change, lands with the container API)
 - [ ] Toolbar groups: several items on one piece of glass
 - [ ] Glass that merges and splits, as in the Photos search circle and the Safari bar
@@ -31,17 +31,17 @@ Several shapes that merge and split as one surface, with ids that morph between 
 
 #### 3. Layout constraints and concentric corners
 - [ ] Flexible and fixed spacers, minimum and maximum sizes, items that share what is left of a row
-- [ ] Concentric corners: a child takes the radius of its container minus the padding
+- [x] Concentric corners: `Corner::concentric`, `Corner::inset`, `Ui::concentric_corner` and `Button::concentric`; panels, cards, glass panels and split view columns hand them down (fork, 2026-11-30)
 - [ ] Toolbar spacers, and an overflow menu when the window gets too narrow
 - [ ] Sidebar that runs edge to edge in the window, with a floating style as an option
-- [ ] Split view and inspector column
+- [x] `SplitView` with a sidebar and an inspector `SplitColumn`, dividers that resize within a range, close when dragged far past it and take arrow keys (fork, 2026-11-30)
 - [ ] Sheet detents: medium and large, inset partial height sheets
 
 #### 4. Presentations that grow out of their control
 Menus already flow out of their control through `popup_from`; the rest moves onto it.
 - [ ] Sheets that grow out of their button
 - [ ] Confirmation dialog that grows out of its button
-- [ ] Popover
+- [ ] Popover (the fork's unfinished `wip/components` branch has an arrowed popover, left out because it does not flow on `Liquid` like `popup_from`)
 - [ ] Context menu with a preview of its target
 - [ ] Menu sections, inline pickers, a palette row and nested submenus
 
@@ -53,12 +53,14 @@ Menus already flow out of their control through `popup_from`; the rest moves ont
 
 #### Components on the primitives
 - [ ] Date and time pickers: graphical and wheel for touch, a desktop form
-- [ ] Wheel picker and page control
+- [ ] Wheel picker
+- [x] `PageControl`: click, drag to scrub, arrow keys (fork, 2026-11-30)
 - [ ] Slider with tick marks and a neutral value
 - [ ] Swipe actions and edit mode in lists
 - [ ] Table with sortable and resizable columns, and an outline list with disclosure rows
 - [ ] Token field
-- [ ] Badges on tab bar items, sidebar rows and buttons
+- [x] Badges on buttons (`Button::badge`) and tab bar items (`TabBar::badges`), read as values by screen readers (fork, 2026-11-30)
+- [ ] Badges on sidebar rows and toolbar items
 - [ ] Inactive windows: how glass and controls change when the window loses focus
 - [ ] Check `CLEAR` and `THICK` against the footage: clear glass over photos, menus and sheets
 
