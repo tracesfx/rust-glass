@@ -10,6 +10,7 @@ use crate::input::Key;
 use crate::material::{Corner, Glass};
 use crate::paint::Feather;
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::widgets::thumb::{ThumbFlex, drag_target, load_thumb, store_thumb, thumb_rect};
 
 /// A floating glass tab bar. While the selection is dragged it lifts into a
@@ -81,7 +82,7 @@ impl<'a> TabBar<'a> {
         let target = dragged.unwrap_or(at(*self.selected));
         let follow =
             if dragged.is_some() && !r.pressed { Tuning::new(0.12, 0.94) } else { Tuning::new(0.30, 0.90) };
-        let flex = ThumbFlex::BLOB.liquid(ctx.theme.blob.liquidity);
+        let flex = ThumbFlex::BLOB.liquid(ctx.theme.material_for(SurfaceRole::Selection).liquidity);
         let f = d.step_flex(ctx, target, follow, r.held, pill, blob, flex);
         store_thumb(ctx, id, d);
         let lift = f.lift.clamp(0.0, 1.0);
@@ -112,7 +113,7 @@ impl<'a> TabBar<'a> {
         }
         let glow_at = center + glow_at;
 
-        let mut g = Glass::new(body, Corner::Capsule, ctx.theme.regular);
+        let mut g = Glass::new(body, Corner::Capsule, ctx.theme.material_for(SurfaceRole::Bar));
         let a = ctx.prepare_glass(id, &mut g, true);
         g = g.glow(glow_at, glow * lerp(0.5, 0.2, a.darkness));
         g.brightness = 0.03 * press;
@@ -122,7 +123,7 @@ impl<'a> TabBar<'a> {
         // At the clearest setting the blob is pure glass. Towards tinted it gets
         // a milky body under the labels and bends less.
         let veil = ctx.theme.tab_blob_veil();
-        let mut m = ctx.theme.blob;
+        let mut m = ctx.theme.material_for(SurfaceRole::Selection);
         m.refraction *= 1.0 - 0.55 * veil;
         m.pinch *= 1.0 - 0.6 * veil;
         m.dispersion *= 1.0 - 0.7 * veil;
@@ -133,7 +134,7 @@ impl<'a> TabBar<'a> {
         lens.light_bend = f.bend;
         // The labels bend on their own, and only over the bar: the caps that
         // stand proud of it belong to the lens.
-        let mut m = ctx.theme.blob_labels;
+        let mut m = ctx.theme.material_for(SurfaceRole::SelectionLabels);
         m.refraction *= 1.0 - 0.55 * veil;
         m.dispersion *= 1.0 - 0.7 * veil;
         let mut warp = Glass::new(drop, round, m).presence(lift);

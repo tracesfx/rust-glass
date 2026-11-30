@@ -6,6 +6,7 @@ use crate::color::Color;
 use crate::context::{Cursor, Response, Sense};
 use crate::geometry::{Rect, Vec2, vec2};
 use crate::material::{Corner, Glass};
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 use crate::widgets::popup::{PopupFrom, popup_from, popup_shown};
 use crate::widgets::press::PressEffect;
@@ -36,7 +37,7 @@ impl Widget for ColorPicker<'_> {
         if r.clicked {
             ui.ctx.toggle_popup(r.id);
         }
-        let mut m = ui.ctx.theme.regular;
+        let mut m = ui.ctx.theme.material_for(SurfaceRole::Control);
         m.tint = Some(self.color.alpha(0.95));
         m.tint_follow = 0.4;
         let mut g = Glass::new(gel.rect, Corner::Capsule, m);
@@ -83,7 +84,7 @@ impl Widget for ColorPicker<'_> {
             let base = Color::from_hsv(hs.h, 1.0, 1.0);
             let dot = pad.rect.min + vec2(s * pad.rect.width(), (1.0 - v) * pad.rect.height());
             let lift = ui.ctx.animate_bool(pad.id, pad.held, Tuning::PRESS);
-            let lens = ui.ctx.theme.lens;
+            let lens = ui.ctx.theme.material_for(SurfaceRole::Lens);
             let mut p = ui.painter();
             p.fill(pad.rect, 14.0, base);
             p.gradient(pad.rect, 14.0, Color::WHITE, Color::white(0.0), vec2(1.0, 0.0));

@@ -65,7 +65,7 @@ impl Page {
         (Icon::Window, "Windows & Sheets"),
         (Icon::Grid, "Lists & Drag"),
         (Icon::Gear, "Settings"),
-        (Icon::Palette, "Material Lab"),
+        (Icon::Palette, "Glass Studio"),
     ];
 
     pub fn title(self) -> &'static str {
@@ -128,6 +128,11 @@ impl Default for State {
             lab: Default::default(),
         }
     }
+}
+
+/// Loads a theme file into `ctx.theme`, as Glass Studio's Load button does.
+pub fn load_theme(ctx: &mut Context, path: &std::path::Path) {
+    lab::load(ctx, path);
 }
 
 /// Draws the current page into `area`, the window right of the sidebar.

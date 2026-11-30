@@ -7,6 +7,7 @@ use crate::geometry::{Rect, Vec2, lerp, smoothstep, vec2};
 use crate::input::Key;
 use crate::material::{Corner, Glass};
 use crate::text::TextStyle;
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 use crate::widgets::button::{Button, ButtonKind};
 use crate::widgets::popup::{BLUR_WHILE_FORMING, forming_blur};
@@ -82,7 +83,7 @@ pub fn modal(ctx: &mut Context, id: Id, open: &mut bool, width: f32, f: impl FnO
     let h = s.h.max(80.0);
     let scale = lerp(1.16, 1.0, t);
     let r = Rect::from_center_size(screen.center(), vec2(width, h) * scale);
-    let mut g = Glass::new(r, Corner::Radius(30.0), ctx.theme.thick).presence(k);
+    let mut g = Glass::new(r, Corner::Radius(30.0), ctx.theme.material_for(SurfaceRole::Dialog)).presence(k);
     g.material.blur *= 1.4;
     let a = ctx.prepare_glass(id, &mut g, false);
     let mut p = ctx.painter(layer, screen.expand(64.0));
@@ -159,7 +160,8 @@ pub fn sheet(ctx: &mut Context, id: Id, open: &mut bool, width: f32, height: f32
     // The sheet stretches a little when pulled up.
     let stretch = (-s.y.value * travel).max(0.0);
     let body = Rect { min: r.min, max: vec2(r.max.x, r.max.y + stretch) };
-    let mut g = Glass::new(body, Corner::Radius(34.0), ctx.theme.thick).presence(k.max(0.4));
+    let mut g = Glass::new(body, Corner::Radius(34.0), ctx.theme.material_for(SurfaceRole::Sheet))
+        .presence(k.max(0.4));
     let a = ctx.prepare_glass(id, &mut g, false);
     let mut p = ctx.painter(layer, screen.expand(64.0));
     p.fill(screen.expand(64.0), 0.0, Color::black(0.22 * k));

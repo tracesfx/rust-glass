@@ -7,6 +7,7 @@ use crate::context::{Cursor, Response, Sense};
 use crate::geometry::{Rect, Vec2, vec2};
 use crate::material::{Corner, Glass};
 use crate::text::TextStyle;
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 use crate::widgets::press::PressEffect;
 
@@ -78,7 +79,7 @@ fn check_face(ui: &mut Ui, r: &Response, gel: &PressEffect, c: Rect, corner: Cor
         p.fill(c, corner, f.lerp(accent, t));
         return;
     }
-    let mut m = ui.ctx.theme.regular;
+    let mut m = ui.ctx.theme.material_for(SurfaceRole::Control);
     m.refraction = 8.0;
     m.depth = 7.0;
     m.shadow *= 0.8;

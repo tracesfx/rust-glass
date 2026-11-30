@@ -8,6 +8,7 @@ use crate::geometry::{Rect, Vec2, vec2};
 use crate::icon::Icon;
 use crate::material::{Corner, Glass};
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 use crate::widgets::popup::{
     PopupFrom, popup_cover, popup_from, popup_presence, popup_progress, popup_shown,
@@ -176,7 +177,8 @@ impl<'a> MenuButton<'a> {
             ui.painter().fill(gel.rect, Corner::Capsule, c.fade(lifted * (1.0 + 0.5 * gel.hover)));
             PopupFrom::Fill { rect: gel.rect, corner: Corner::Capsule }
         } else {
-            let mut g = Glass::new(gel.rect, Corner::Capsule, ui.ctx.theme.regular);
+            let mut g =
+                Glass::new(gel.rect, Corner::Capsule, ui.ctx.theme.material_for(SurfaceRole::Control));
             s = ui.ctx.prepare_glass(r.id, &mut g, true).surface();
             gel.apply(&mut g);
             if !shown {

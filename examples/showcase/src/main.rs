@@ -121,7 +121,7 @@ impl Showcase {
     }
 
     fn sidebar(&mut self, ctx: &mut Context, rect: Rect) {
-        Panel::new("sidebar", rect).corner(26.0).padding(12.0).show(ctx, |ui| {
+        Panel::new("sidebar", rect).role(SurfaceRole::Sidebar).corner(26.0).padding(12.0).show(ctx, |ui| {
             ui.padded(vec2(8.0, 4.0), |ui| ui.subheading("rust-glass"));
             let mut index = self.page as usize;
             if nav_list(ui, &mut index, &Page::NAVIGATION) {
@@ -171,6 +171,10 @@ impl App for Showcase {
     }
 
     fn file_dropped(&mut self, ctx: &mut Context, path: &std::path::Path) {
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("toml")) {
+            pages::load_theme(ctx, path);
+            return;
+        }
         match image::open(path) {
             Ok(image) => {
                 let image = image.resize(2400, 2400, image::imageops::FilterType::Triangle).to_rgba8();

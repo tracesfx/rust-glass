@@ -6,6 +6,7 @@ use crate::geometry::{Rect, Vec2, lerp, smoothstep, vec2};
 use crate::icon::Icon;
 use crate::material::{Corner, Glass, GlassShape};
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ToastState {
@@ -69,7 +70,7 @@ pub(crate) fn show_toasts(ctx: &mut Context) {
     } else {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(next_hide.max(0.001)));
     }
-    let mut g = Glass::group(shapes, ctx.theme.thick).fuse(5.0);
+    let mut g = Glass::group(shapes, ctx.theme.material_for(SurfaceRole::Toast)).fuse(5.0);
     g.material.shadow_radius = 22.0;
     g.material.blur = 6.0;
     let a = ctx.prepare_glass(Id::new("toasts"), &mut g, false);

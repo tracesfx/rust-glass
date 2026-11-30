@@ -11,7 +11,7 @@ use crate::icon::Icon;
 use crate::input::Key;
 use crate::material::{Corner, Glass};
 use crate::paint::Feather;
-use crate::theme::Surface;
+use crate::theme::{Surface, SurfaceRole};
 use crate::ui::{Ui, Widget};
 use crate::widgets::press::PressEffect;
 use crate::widgets::text_edit::TextEdit;
@@ -556,7 +556,7 @@ fn bar_button(
         ctx.cursor = Cursor::Pointer;
     }
     let press = PressEffect::update(ctx, &r, 1.0);
-    let mut glass = Glass::new(press.rect, Corner::Capsule, ctx.theme.regular);
+    let mut glass = Glass::new(press.rect, Corner::Capsule, ctx.theme.material_for(SurfaceRole::Toolbar));
     let backdrop = ctx.prepare_glass(id, &mut glass, true);
     press.apply(&mut glass);
     let surface = backdrop.surface();

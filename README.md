@@ -65,6 +65,9 @@ Small glass measures what is behind it and turns light or dark. The theme has th
 ### Fast on integrated GPUs
 Only the part of the window that changed is drawn, and an idle window uses no CPU. Large blurred glass draws its inside at half resolution, and the glass steps down by itself when the GPU cannot keep up. Every push to the development branch is checked against a frame budget in CI. On Intel UHD Graphics at 1770 by 1170, a page drawn in full takes 3 to 5 ms of GPU time and a still frame about 0.4 ms.
 
+### Themes as data
+Widgets ask the theme for the material of their role, such as toolbar, menu or sheet. A theme file in TOML changes only what it names (`toml` feature), and Glass Studio in the showcase exports a theme as Rust or TOML.
+
 ### Everything a real app needs
 Keyboard focus, screen readers through [AccessKit](https://accesskit.dev), text fields with undo and input methods, drag and drop, and lists of any length that only lay out the visible rows.
 
@@ -124,7 +127,7 @@ fn main() -> Result<(), String> {
 
 ## Showcase
 
-The showcase has a page for every group of widgets and a lab to edit the glass material live.
+The showcase has a page for every group of widgets, and Glass Studio: a slider for every material and theme setting, a live preview on real controls, and export as a Rust file or a TOML theme file.
 
 ```bash
 git clone https://github.com/MasterKPG/rust-glass
@@ -132,7 +135,7 @@ cd rust-glass
 cargo run --release -p showcase
 ```
 
-Drop an image on the window to use it as the wallpaper. To render every page to PNG without a window and print timings, run `cargo run --release -p showcase -- --capture captures`. `--bench FILE` writes the frame budget of every page and of a set of interactions, and `--compare BASE HEAD` fails when HEAD is more than 15 percent worse than BASE.
+Drop an image on the window to use it as the wallpaper, or a `.toml` theme file to load it. To render every page to PNG without a window and print timings, run `cargo run --release -p showcase -- --capture captures`. `--bench FILE` writes the frame budget of every page and of a set of interactions, and `--compare BASE HEAD` fails when HEAD is more than 15 percent worse than BASE.
 
 ## How the glass is drawn
 

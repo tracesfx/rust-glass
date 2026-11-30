@@ -7,6 +7,7 @@ use crate::input::Key;
 use crate::material::{Corner, Glass, Material};
 use crate::paint::{Feather, Painter};
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 
 #[derive(Clone, Copy, Default)]
@@ -114,7 +115,7 @@ pub fn popup(ctx: &mut Context, id: Id, anchor: Rect, width: f32, f: impl FnMut(
     let from = PopupFrom::Glass {
         rect: anchor,
         corner: Corner::Capsule,
-        material: ctx.theme.regular,
+        material: ctx.theme.material_for(SurfaceRole::Control),
         darkness: ctx.theme.dark as u32 as f32,
         glow: None,
     };
@@ -301,9 +302,13 @@ fn flow(
     let presence = s.cover;
     let (m, darkness, glow) = match from {
         PopupFrom::Glass { material, darkness, glow, .. } => {
-            (material.lerp(&ctx.theme.thick, k), Some(darkness), glow)
+            (material.lerp(&ctx.theme.material_for(SurfaceRole::Menu), k), Some(darkness), glow)
         }
-        _ => (ctx.theme.regular.lerp(&ctx.theme.thick, k), None, None),
+        _ => (
+            ctx.theme.material_for(SurfaceRole::Control).lerp(&ctx.theme.material_for(SurfaceRole::Menu), k),
+            None,
+            None,
+        ),
     };
     let mut g = Glass::new(shape, corner, m).presence(presence);
     let mut a = ctx.prepare_glass(key, &mut g, false);
@@ -464,7 +469,7 @@ pub fn tooltip(ctx: &mut Context, id: Id, anchor: Rect, text: &str) {
     let e = smoothstep(0.0, 1.0, t);
     let r = r.scale_from_center(0.9 + 0.1 * e, 0.9 + 0.1 * e);
     let layer = ctx.layer(Id::new("tooltip"), Order::Tooltip);
-    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.thick).presence(e);
+    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.material_for(SurfaceRole::Tooltip)).presence(e);
     g.material.shadow_radius = 14.0;
     g.material.shadow_y = 5.0;
     let a = ctx.prepare_glass(key, &mut g, false);

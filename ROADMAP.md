@@ -46,10 +46,11 @@ Goal: the controls a desktop app needs, with the look, motion and morphs of macO
 - The transparency setting of iOS 27, from ultra clear to fully tinted, already exists as `Theme::glass_tint`
 
 ### v0.6: Glass Studio
-Goal: tune the look in a window and take it into code.
-- The Material Lab grows into Glass Studio: a slider for every material and theme setting, with a live preview on real controls
-- Export as a Rust file with `material()` and `theme()` functions, or copy it to the clipboard
-- Load an exported file back to keep tuning
+Goal: tune the look in a window and take it into code, and reuse one look across many apps.
+- Done: the Material Lab grew into Glass Studio, with a slider for every material and theme setting and a live preview on real controls
+- Done: export as a Rust file with `material()` and `theme()` functions, or copy it to the clipboard
+- Done: themes as data. Surface roles with per-role materials, and theme files in TOML that name only what they change; Glass Studio loads them back
+- Load an exported Rust file back to keep tuning
 
 ### v0.7: Reach
 Goal: usable outside its own window.

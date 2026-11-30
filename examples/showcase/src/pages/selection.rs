@@ -42,7 +42,7 @@ pub fn show(state: &mut State, marks: &mut Marks, ui: &mut Ui) {
 
     section(ui, "On a glass panel", |ui| {
         hint(ui, "Controls take their colors from the glass below them.");
-        let material = ui.ctx.theme.thick;
+        let material = ui.ctx.theme.material_for(SurfaceRole::Card);
         ui.glass_panel(material, |ui| {
             ui.segmented(&mut state.on_glass_period, &["Day", "Week", "Month", "Year"]);
             ui.add(Slider::new(&mut state.on_glass_level, 0.0..=1.0));

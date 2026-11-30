@@ -79,13 +79,12 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 - [ ] The renderer drops glass probes past 512 and clamps passes past 64 without a word: grow the buffers or log it
 - [ ] Check after a few pushes whether the frame budget on the macOS runner is steady enough at 15 percent, or needs a third run per side
 
-### Glass Studio: export settings as Rust
-- [ ] Turn the Material Lab into Glass Studio: sliders for every `Material` field and the theme settings (glass tint, accent, dark mode, contrast, reduce transparency and motion)
-- [ ] Live preview on a set of real controls (button, toggle, slider, tab bar, menu) over any wallpaper
-- [ ] "Export as Rust" writes a `glass_theme.rs` with `pub fn material() -> Material` and `pub fn theme() -> Theme`, leaving out values that match the defaults, ready to drop into a project
-- [ ] Copy the same code to the clipboard
-- [ ] Load an exported file back by parsing the values it wrote
-- [ ] Doc test that compiles an exported file
+### Glass Studio
+- [ ] `Theme::typography` in theme files and in the Rust export (it needs serde for `TextStyle`)
+- [ ] Load an exported Rust file back by parsing the values it wrote (TOML loads already)
+- [ ] Save the lens material in the TOML file too, or a second file, so a Load restores the whole session
+- [ ] A file dialog for export and load, instead of fixed names in the current folder
+- [ ] Tune the role of the glass under the pointer: click a control in the preview to pick its role
 
 ### Motion
 - [ ] Check on the Windows desktop whether edges still look pixelated during morphs now that `Quality::Auto` ignores the clock up after idle; run with `RUST_GLASS_TRACE` to see the quality step of each frame
@@ -104,6 +103,7 @@ The iOS 27 recordings are in `references/videos/v0.5/`. Render with `--phone DIR
 - [ ] egui integration (the approach is in the roadmap)
 
 ## Done (recent)
+- [x] Themes as data and Glass Studio (2026-11-30): `serde` and `toml` features with partial theme files and hex colors; `SurfaceRole` and `Theme::material_for` with a per-role override table, used by every built-in widget with the same pixels as before; Glass Studio with a slider for every material and theme setting, a live preview, export as Rust and TOML, copy and load; a test that compiles an exported file
 - [x] Platform and idiom (2026-11-30): `Platform`, `Idiom` and `ButtonOrder` in the theme, alert buttons in the platform's order, long press for context menus, 44 point touch targets, a platform preview on the Settings page; `card` and `glass_panel` share one layout, and one press slop serves taps, double clicks, long presses and drags
 - [x] README header, badges and links, a section on what rust-glass does differently, a menu clip, and the preview rendered again (2026-11-28)
 - [x] Menu drops (2026-11-28): popups grow out of a small round drop the control pinches into, flowing glass is a capsule instead of an oval, a growing drop stays round, a second right click closes the open context menu and opens a new one

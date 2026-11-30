@@ -17,6 +17,10 @@ default = ["winit"]
 # `default-features = false` to draw only into textures of your own app
 # through `GlassRenderer`.
 winit = ["dep:winit", "dep:accesskit_winit", "dep:arboard"]
+# Serialize and Deserialize for colors, geometry, materials and themes.
+serde = ["dep:serde"]
+# Theme files in TOML: `Theme::from_toml`, `to_toml`, `load` and `save`.
+toml = ["serde", "dep:toml"]
 
 [dependencies]
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "wgsl"] }
@@ -30,6 +34,11 @@ pollster = "1"
 arboard = { version = "3", default-features = false, optional = true }
 unicode-segmentation = "1"
 log = "0.4"
+serde = { version = "1", features = ["derive"], optional = true }
+toml = { version = "1", optional = true }
 
 [dev-dependencies]
 pollster = "1"
+
+[package.metadata.docs.rs]
+all-features = true

@@ -11,6 +11,7 @@ use crate::icon::Icon;
 use crate::input::Key;
 use crate::material::{Corner, Glass};
 use crate::text::{TextLayout, TextStyle};
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 
 /// Single or multi line text field with undo, selection, clipboard and input
@@ -426,7 +427,7 @@ impl Widget for TextEdit<'_> {
             let c = s.fill_color();
             ui.painter().fill(r.rect, corner, c.fade(1.0 + 0.4 * hov));
         } else if self.frame {
-            let mut m = ui.ctx.theme.regular;
+            let mut m = ui.ctx.theme.material_for(SurfaceRole::Control);
             m.blur = m.blur.max(4.0);
             let mut g = Glass::new(r.rect, corner, m);
             s = ui.ctx.prepare_glass(id, &mut g, !multi).surface();

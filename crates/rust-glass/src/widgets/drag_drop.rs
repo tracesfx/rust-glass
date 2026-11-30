@@ -9,6 +9,7 @@ use crate::context::{Cursor, Id, Order, Response, Sense};
 use crate::geometry::{Rect, Vec2, smoothstep, vec2};
 use crate::input::SLOP;
 use crate::material::{Corner, Glass};
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 
 /// The lift of a drag source: how far it has risen off the page, and where
@@ -184,7 +185,7 @@ impl Ui<'_> {
             // A plate of glass carries the content and swells as it lifts.
             let up = lift.clamp(0.0, 1.2);
             let plate = at.expand(10.0 * up);
-            let mut m = ui.ctx.theme.regular;
+            let mut m = ui.ctx.theme.material_for(SurfaceRole::Lifted);
             m.shadow *= 1.0 + 0.6 * lift.clamp(0.0, 1.0);
             let mut g = Glass::new(plate, Corner::Radius(12.0 + 6.0 * lift.clamp(0.0, 1.0)), m)
                 .presence(lift.clamp(0.0, 1.0));

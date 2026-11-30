@@ -6,6 +6,7 @@ use crate::color::Color;
 use crate::context::{Context, Id, Response};
 use crate::geometry::{Rect, Vec2, lerp, vec2};
 use crate::material::{Corner, Glass};
+use crate::theme::SurfaceRole;
 use crate::widgets::press::rubber_band;
 
 /// Where the thumb is being dragged, shared by the three controls. Positions
@@ -141,8 +142,8 @@ impl Thumb {
     ) -> ThumbFrame {
         // Larger controls travel further for the same feel.
         let k = (rest.y / 24.0).clamp(1.0, 3.0);
-        let flex =
-            ThumbFlex { at: ThumbFlex::THUMB.at * k, ..ThumbFlex::THUMB }.liquid(ctx.theme.lens.liquidity);
+        let flex = ThumbFlex { at: ThumbFlex::THUMB.at * k, ..ThumbFlex::THUMB }
+            .liquid(ctx.theme.material_for(SurfaceRole::Lens).liquidity);
         self.step_flex(ctx, target, follow, raised, rest, lifted, flex)
     }
 
@@ -202,7 +203,7 @@ pub fn thumb_rect(ctx: &Context, center: Vec2, f: &ThumbFrame) -> Rect {
 /// Glass of a droplet: solid knob at rest, clear lens when lifted. `k` is the
 /// scale of the control.
 pub fn thumb_glass(ctx: &Context, rect: Rect, f: &ThumbFrame, knob: Color, k: f32) -> Glass {
-    let mut lens = ctx.theme.lens.scaled(k);
+    let mut lens = ctx.theme.material_for(SurfaceRole::Lens).scaled(k);
     // Less clear glass: a light veil and a calmer bend.
     let veil = ctx.theme.tint_above_default() * 0.75;
     lens.light_range.0 = lerp(lens.light_range.0, 0.62, veil);

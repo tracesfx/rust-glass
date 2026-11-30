@@ -7,6 +7,7 @@ use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 /// A point or a size in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Vec2 {
     /// Horizontal component, growing to the right.
     pub x: f32,
@@ -114,6 +115,7 @@ pub fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 /// An axis aligned rectangle in points, from its top left corner `min` to
 /// its bottom right corner `max`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rect {
     /// Top left corner.
     pub min: Vec2,

@@ -37,6 +37,13 @@ All notable changes are listed here. Format: Keep a Changelog.
 - The `winit` feature, on by default, holds the window host (`run`, `Options`, `WinitInput`). Without it rust-glass does not depend on winit, its AccessKit adapter or the clipboard crate.
 - `wgpu` is re-exported.
 - `examples/embedded`: a wgpu app with its own window and animated scene, and a glass HUD over it.
+- `SurfaceRole` names the part a piece of glass plays: `Control`, `ControlOverMedia`, `Bar`, `Toolbar`, `Sidebar`, `Panel`, `Card`, `Menu`, `Tooltip`, `Sheet`, `Dialog`, `Window`, `Toast`, `Lifted`, `Lens`, `Selection` and `SelectionLabels`. `Theme::material_for(role)` returns its material: the override in the new `Theme::roles` table if there is one, or else the preset field the role uses (`Theme::preset_for`). `RoleOverrides` is a fixed table with `set`, `get`, `remove`, `iter` and a const `with`, so reading it never allocates.
+- `Panel::role` sets the role of a panel's glass. The default is `SurfaceRole::Panel`.
+- A `serde` feature derives `Serialize` and `Deserialize` for `Color`, `Vec2`, `Rect`, `Corner`, `Material` and `Theme`. Themes and materials are written as the fields that differ from `Theme::default()` and `Material::REGULAR`, and a partial file starts from them. A material table of a theme starts from its preset, and a role from the preset it uses. Colors are `"#RRGGBB"` or `"#RRGGBBAA"` strings when 8 bits hold them exactly, and `[r, g, b, a]` arrays otherwise; both read back, and floats are written as short decimals. Unknown fields and roles are errors. `platform`, `idiom` and `button_order` are written as names such as `"macos"`, `"touch"` and `"primary_last"`; `typography` is not in theme files yet.
+- A `toml` feature, which turns on `serde`, adds `Theme::from_toml`, `Theme::to_toml`, `Theme::load` and `Theme::save`. The default theme is an empty file.
+- `Theme::to_rust_source` writes a Rust file with `pub fn theme() -> Theme` and, if given a material, `pub fn material() -> Material`, leaving out the defaults. `Theme::to_rust` and `Material::to_rust` return just the expression; a material is written on the preset it differs from least. A test compiles an exported file and checks that it builds the same theme.
+- `Color::from_hex_str` and `Color::to_hex_string`.
+- Glass Studio replaces the Material Lab of the showcase: a slider for the parameters of the lens, of each preset and of each role, the theme settings (accent, adaptive glass, contrast, transparency and motion, next to appearance and glass tint in the sidebar), a live preview on a set of real controls and on the rest of the window, and buttons that export `glass_theme.rs` and `glass-theme.toml`, copy the Rust to the clipboard and load the TOML file back. A `.toml` file dropped on the showcase loads as a theme.
 
 ### Changed
 - Breaking: `alert` lays out its buttons in `Theme::button_order`. On Windows the primary button comes first, as in WinUI dialogs; on macOS and Linux it stays last, as in Apple's and GNOME's guidelines. The returned index still points into the list passed in, which runs from the cancel button to the primary one.
@@ -59,6 +66,8 @@ All notable changes are listed here. Format: Keep a Changelog.
 - `Quality::Auto` leaves out the first 15 timed frames after the window was idle, while the GPU clocks up, and steps down after six slow frames in a row instead of three. Before, nearly every animation that started from rest stepped down partway through, which took away shadows, rainbow edges and the smooth blur filter for two seconds and changed the look of every edge during the motion.
 - Breaking: `Corner` has a new variant, `Corner::Exact`, so a `match` on it needs an arm for it.
 - The window host moved from `app.rs` to its own module. `App::window_created` exists only with the `winit` feature.
+- Breaking: `Theme` has a new field, `roles`, so a theme built field by field needs `..Theme::default()`.
+- Built-in widgets ask the theme for the material of their role instead of reading `regular`, `clear`, `thick`, `lens`, `blob` and `blob_labels` directly. With no overrides they look the same as before, pixel for pixel in every showcase capture.
 
 ### Fixed
 - A control in a `SettingsRow` that sizes itself to the room it gets, such as a segmented control with a width, takes its full width from the first frame instead of staying squeezed.

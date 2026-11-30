@@ -8,6 +8,7 @@ use crate::geometry::{Rect, Vec2, vec2};
 use crate::icon::Icon;
 use crate::material::{Corner, Glass, GlassShape, Material};
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 use crate::widgets::press::PressEffect;
 
@@ -195,8 +196,8 @@ impl Widget for Button<'_> {
             _ => None,
         };
         let mut color = ui.surface.text_color();
-        let theme_regular = ui.ctx.theme.regular;
-        let theme_clear = ui.ctx.theme.clear;
+        let theme_regular = ui.ctx.theme.material_for(SurfaceRole::Control);
+        let theme_clear = ui.ctx.theme.material_for(SurfaceRole::ControlOverMedia);
         match (self.kind, on_glass) {
             (ButtonKind::Plain, _) => {
                 color = accent;
@@ -297,7 +298,7 @@ impl<'a> ButtonGroup<'a> {
             }
             gels.push((g, r));
         }
-        let m = ui.ctx.theme.regular;
+        let m = ui.ctx.theme.material_for(SurfaceRole::Toolbar);
         let mut glass = Glass::new(bar, Corner::Capsule, m);
         let a = ui.ctx.prepare_glass(id, &mut glass, true);
         glass.brightness = 0.02 * press;
@@ -381,7 +382,7 @@ impl<'a> SplitButton<'a> {
         // while they sit inside the main one, none once they have parted.
         let part = crate::geometry::smoothstep(0.55, 0.96, tail);
         let fuse = 22.0 * crate::geometry::smoothstep(0.0, 0.25, lead) * (1.0 - part);
-        let m = ui.ctx.theme.regular;
+        let m = ui.ctx.theme.material_for(SurfaceRole::Toolbar);
         let mut glass = Glass::group(shapes, m).fuse(fuse);
         let a = ui.ctx.prepare_glass(id, &mut glass, true);
         glass.brightness = 0.02 * gel.amount.max(0.0);
