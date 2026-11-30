@@ -229,6 +229,11 @@ pub enum HostCommand {
 pub struct Waker(pub(crate) std::sync::Arc<dyn Fn() + Send + Sync>);
 
 impl Waker {
+    /// Makes a waker that calls `wake` when something asks for a frame.
+    pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
+        Waker(std::sync::Arc::new(wake))
+    }
+
     /// Asks the window for a new frame. Safe to call from any thread.
     pub fn wake(&self) {
         (self.0)();
@@ -243,9 +248,15 @@ impl std::fmt::Debug for Waker {
 
 pub(crate) struct ImageUpload {
     pub id: ImageId,
-    pub w: u32,
-    pub h: u32,
-    pub rgba: Vec<u8>,
+    pub source: ImageSource,
+}
+
+/// Where the pixels of an image come from.
+pub(crate) enum ImageSource {
+    /// 8 bit RGBA pixels, uploaded once.
+    Pixels { w: u32, h: u32, rgba: Vec<u8> },
+    /// A texture that belongs to the app, such as a game frame.
+    Texture(wgpu::TextureView),
 }
 
 /// The state of one window. Every widget reads and writes it.
@@ -283,6 +294,8 @@ pub struct Context {
     pub host_commands: Vec<HostCommand>,
     pub(crate) uploads: Vec<ImageUpload>,
     pub(crate) removed_images: Vec<ImageId>,
+    /// A texture of the app changed since the last frame.
+    pub(crate) textures_changed: bool,
     /// Caret of the focused text field, where an input method shows its
     /// candidates. The field sets it every frame it has focus.
     pub ime_area: Option<Rect>,
@@ -373,6 +386,7 @@ impl Context {
             host_commands: Vec::new(),
             uploads: Vec::new(),
             removed_images: Vec::new(),
+            textures_changed: false,
             ime_area: None,
             next_image: 1,
             states: HashMap::new(),
@@ -632,7 +646,9 @@ impl Context {
     pub fn waker(&self) -> Option<Waker> {
         self.waker.clone()
     }
-    pub(crate) fn set_waker(&mut self, waker: Waker) {
+    /// Sets what [`Waker::wake`] does. The window host sets it; an app that
+    /// embeds rust-glass in its own loop sets it to wake that loop.
+    pub fn set_waker(&mut self, waker: Waker) {
         self.waker = Some(waker);
     }
     /// Keeps the state of widgets that are not drawn for at least `keep`.
@@ -1308,8 +1324,41 @@ impl Context {
     pub fn add_image(&mut self, width: u32, height: u32, rgba: Vec<u8>) -> ImageId {
         let id = ImageId(self.next_image);
         self.next_image += 1;
-        self.uploads.push(ImageUpload { id, w: width, h: height, rgba });
+        self.uploads.push(ImageUpload { id, source: ImageSource::Pixels { w: width, h: height, rgba } });
         id
+    }
+
+    /// Adds a texture that your own code draws into, such as the frame of a
+    /// game or a video, and returns its id. Draw it like any image. Behind
+    /// glass it is what the glass bends, so this is how glass floats over a
+    /// 3D scene.
+    ///
+    /// The view must be a 2D view of a filterable float format, created on
+    /// the same device as the renderer, with `TEXTURE_BINDING` usage. Use a
+    /// view in a format without `Srgb`, since images are drawn as stored.
+    /// After you draw into the texture, call [`Self::texture_changed`].
+    pub fn add_texture(&mut self, view: wgpu::TextureView) -> ImageId {
+        let id = ImageId(self.next_image);
+        self.next_image += 1;
+        self.uploads.push(ImageUpload { id, source: ImageSource::Texture(view) });
+        id
+    }
+
+    /// Points an id from [`Self::add_texture`] at another view, for example
+    /// after the texture was made again at a new size.
+    pub fn replace_texture(&mut self, id: ImageId, view: wgpu::TextureView) {
+        self.uploads.push(ImageUpload { id, source: ImageSource::Texture(view) });
+        self.texture_changed(id);
+    }
+
+    /// Tells the renderer that the pixels of a texture added with
+    /// [`Self::add_texture`] changed, so the next frame draws it again.
+    /// Damage tracking cannot see inside your textures, so without this
+    /// call the window may keep showing the old picture.
+    pub fn texture_changed(&mut self, id: ImageId) {
+        let _ = id;
+        self.textures_changed = true;
+        self.repaint = true;
     }
 
     /// Frees an image added with [`Self::add_image`]. Drawing it afterwards shows

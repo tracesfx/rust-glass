@@ -18,6 +18,7 @@ How to build an app with rust-glass. Every Rust block on this page is compiled b
 - [Keyboard, clipboard and links](#keyboard-clipboard-and-links)
 - [Accessibility](#accessibility)
 - [Testing without a window](#testing-without-a-window)
+- [Inside your own wgpu app](#inside-your-own-wgpu-app)
 - [Common problems](#common-problems)
 
 ## Set up a project
@@ -878,6 +879,56 @@ fn screenshot(app: &mut impl App) -> Result<Vec<u8>, String> {
 `h.set_full_redraw(true)` draws every frame in full, so `h.info.gpu` times the whole window rather than the part that changed. `Headless` draws at `Quality::Full`, so renders are the same on every machine; set `h.ctx.quality` to render another step, and `h.set_half_resolution(false)` to draw large blurred glass at full size everywhere.
 
 For logic only, drive a `Context` with `begin_frame` and `end_frame`. That needs no GPU. [tests/interaction.rs](https://github.com/MasterKPG/rust-glass/blob/main/crates/rust-glass/tests/interaction.rs) does it for the built in widgets.
+
+## Inside your own wgpu app
+
+`run` opens a window and owns the event loop. A game, an editor or any app that already has a wgpu device draws rust-glass with `GlassRenderer` instead. It takes your device and queue, runs a frame of UI with the input you pass, and renders into a texture view you choose:
+
+```rust,no_run
+use rust_glass::prelude::*;
+use rust_glass::{FrameInput, GlassRenderer, wgpu};
+
+struct Overlay {
+    glass: GlassRenderer,
+    ctx: Context,
+    scene: ImageId,
+}
+
+impl Overlay {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, scene: wgpu::TextureView) -> Self {
+        let mut ctx = Context::new();
+        // The app's own picture, for the glass to bend.
+        let scene = ctx.add_texture(scene);
+        Self { glass: GlassRenderer::new(device, queue, format), ctx, scene }
+    }
+
+    fn frame(&mut self, target: &wgpu::TextureView, size: (u32, u32), time: f64, events: &[rust_glass::input::Event]) {
+        // Call this whenever you drew into the scene texture.
+        self.ctx.texture_changed(self.scene);
+        let scene = self.scene;
+        self.glass.run_ui(&mut self.ctx, FrameInput::new(size, 1.0, time, events), |ctx, _| {
+            let screen = ctx.screen.expand(64.0);
+            ctx.background().image(screen, 0.0, scene, rect(0.0, 0.0, 1.0, 1.0), Color::WHITE);
+            Panel::new("hud", rect(20.0, 20.0, 240.0, 80.0)).show(ctx, |ui| {
+                ui.heading("Score 120");
+            });
+        });
+        self.glass.render(&mut self.ctx, target, size.0, size.1);
+    }
+}
+```
+
+What to know:
+
+- Glass bends what was drawn below it in the same frame. Render your scene into a texture, add it with `ctx.add_texture(view)`, and draw it as the background. `ctx.replace_texture` swaps the view after a resize. Damage tracking cannot see inside your texture, so call `ctx.texture_changed(id)` after each change.
+- The view must be a filterable float format without `Srgb`, and the target view too: rust-glass writes colors as stored. `format.remove_srgb_suffix()` gives the matching format.
+- The render covers the whole target, and the work is submitted to your queue. Draw anything that goes over the UI after it.
+- `WinitInput` turns winit window events into rust-glass events if you run winit yourself: `input.on_window_event(&event, window.scale_factor())` returns whether to redraw, `input.take_events()` gives the events of the next frame. Close, redraw and dropped files stay with you. `cursor_icon(ctx.cursor)` gives the cursor to set.
+- After a frame, `glass.wants_frame(&mut ctx)` tells whether the UI animates, and `ctx.repaint_deadline()` when it wants a frame later. `ctx.host_commands` holds clipboard and link requests for you to carry out, and `ctx.set_waker(Waker::new(...))` decides what wakes your loop.
+- With your own AccessKit adapter, send `ctx.access_update(title)` after each frame and turn requests into events with `accessibility::from_accesskit_event`.
+- Without the window host, build with `default-features = false`. That leaves out winit, its AccessKit adapter and the clipboard crate.
+
+[examples/embedded](https://github.com/MasterKPG/rust-glass/blob/main/examples/embedded/src/main.rs) is a whole app: its own window, event loop and animated shader, with glass panels and a tab bar over it. Run it with `cargo run --release -p embedded`.
 
 ## Common problems
 

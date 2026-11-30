@@ -1,0 +1,13 @@
+[package]
+name = "embedded"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# A wgpu app with its own window, event loop and scene, with rust-glass
+# drawn over it through `GlassRenderer`.
+[dependencies]
+rust-glass = { path = "../../crates/rust-glass" }
+pollster = "1"

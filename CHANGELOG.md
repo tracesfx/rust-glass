@@ -30,6 +30,13 @@ All notable changes are listed here. Format: Keep a Changelog.
 - `--motion` in the showcase also renders the slider and the tab bar thrown into each end, a menu, the color well and the context menu, frame by frame.
 - The trace written with `RUST_GLASS_TRACE` shows the quality step of each frame.
 - `--preview` in the showcase also renders a menu that grows out of its button and flows back, for the README.
+- `GlassRenderer` draws rust-glass into textures of an app that owns its wgpu device: a game, an editor, or an app with its own event loop. `FrameInput` carries the size, scale, time and events of a frame. `GlassRenderer::run_ui` takes a closure, `run_app` an `App`.
+- `Context::add_texture`, `replace_texture` and `texture_changed` draw a texture of the app like an image, so glass bends a 3D scene or a video.
+- `WinitInput` turns winit window events into rust-glass events, and `cursor_icon` maps the cursor, for apps that run winit themselves.
+- `Waker::new` and `Context::set_waker` let an embedding app decide what wakes its loop. `accessibility::from_accesskit_event` turns AccessKit requests into events.
+- The `winit` feature, on by default, holds the window host (`run`, `Options`, `WinitInput`). Without it rust-glass does not depend on winit, its AccessKit adapter or the clipboard crate.
+- `wgpu` is re-exported.
+- `examples/embedded`: a wgpu app with its own window and animated scene, and a glass HUD over it.
 
 ### Changed
 - Breaking: `alert` lays out its buttons in `Theme::button_order`. On Windows the primary button comes first, as in WinUI dialogs; on macOS and Linux it stays last, as in Apple's and GNOME's guidelines. The returned index still points into the list passed in, which runs from the cancel button to the primary one.
@@ -51,6 +58,7 @@ All notable changes are listed here. Format: Keep a Changelog.
 - The content of a popup and of a window stays inside their rounded glass while they grow and shrink. It was cut by a plain rectangle, so for a few frames square corners of the content, such as the color pad of the picker, showed past the rounded glass.
 - `Quality::Auto` leaves out the first 15 timed frames after the window was idle, while the GPU clocks up, and steps down after six slow frames in a row instead of three. Before, nearly every animation that started from rest stepped down partway through, which took away shadows, rainbow edges and the smooth blur filter for two seconds and changed the look of every edge during the motion.
 - Breaking: `Corner` has a new variant, `Corner::Exact`, so a `match` on it needs an arm for it.
+- The window host moved from `app.rs` to its own module. `App::window_created` exists only with the `winit` feature.
 
 ### Fixed
 - A control in a `SettingsRow` that sizes itself to the room it gets, such as a segmented control with a width, takes its full width from the first frame instead of staying squeezed.
