@@ -5,7 +5,21 @@ use crate::material::Material;
 
 /// Appearance and accessibility settings. Change them through
 /// [`Context::theme`](crate::Context::theme) at any time.
+///
+/// Widgets ask for their glass with [`Theme::material_for`] and a
+/// [`SurfaceRole`]. A role uses one of the preset fields below, unless
+/// [`Theme::roles`] sets a material of its own.
+///
+/// With the `serde` feature a theme serializes as the fields that differ
+/// from [`Theme::default`], and a partial file starts from the defaults. The
+/// `toml` feature adds `Theme::from_toml`, `Theme::to_toml`, `Theme::load`
+/// and `Theme::save`.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(try_from = "crate::theme_io::ThemeFile", into = "crate::theme_io::ThemeFile")
+)]
 pub struct Theme {
     /// Dark appearance for content. Small glass elements still switch between
     /// light and dark on their own, depending on what is behind them.
@@ -49,6 +63,9 @@ pub struct Theme {
     pub caption_size: f32,
     /// Font size of headings.
     pub title_size: f32,
+
+    /// Materials for single roles, in place of the preset fields above.
+    pub roles: RoleOverrides,
 }
 
 impl Default for Theme {
@@ -72,6 +89,7 @@ impl Default for Theme {
             body_size: 14.0,
             caption_size: 12.0,
             title_size: 24.0,
+            roles: RoleOverrides::NONE,
         }
     }
 }
@@ -79,6 +97,45 @@ impl Default for Theme {
 impl Theme {
     /// The default of [`Theme::glass_tint`], between clear and tinted.
     pub const DEFAULT_GLASS_TINT: f32 = 0.35;
+
+    /// Returns the material of glass that plays `role`: the override in
+    /// [`Theme::roles`] if there is one, or else the preset field the role
+    /// uses (see [`Theme::preset_for`]).
+    ///
+    /// ```
+    /// # use rust_glass::{Material, SurfaceRole, Theme};
+    /// let mut theme = Theme::default();
+    /// assert_eq!(theme.material_for(SurfaceRole::Toolbar), theme.regular);
+    /// theme.roles.set(SurfaceRole::Toolbar, Material { blur: 3.0, ..Material::REGULAR });
+    /// assert_eq!(theme.material_for(SurfaceRole::Toolbar).blur, 3.0);
+    /// assert_eq!(theme.material_for(SurfaceRole::Control), theme.regular);
+    /// ```
+    pub fn material_for(&self, role: SurfaceRole) -> Material {
+        match self.roles.get(role) {
+            Some(m) => *m,
+            None => self.preset_for(role),
+        }
+    }
+
+    /// Returns the preset field a role uses when [`Theme::roles`] has no
+    /// material for it: [`Theme::regular`] for controls and bars,
+    /// [`Theme::clear`] over media, [`Theme::thick`] for panels, menus and
+    /// sheets, and the lens and blob fields for lifted thumbs and the tab
+    /// bar selection.
+    pub fn preset_for(&self, role: SurfaceRole) -> Material {
+        *self.preset(role.preset())
+    }
+
+    pub(crate) fn preset(&self, preset: Preset) -> &Material {
+        match preset {
+            Preset::Regular => &self.regular,
+            Preset::Clear => &self.clear,
+            Preset::Thick => &self.thick,
+            Preset::Lens => &self.lens,
+            Preset::Blob => &self.blob,
+            Preset::BlobLabels => &self.blob_labels,
+        }
+    }
 
     /// How far the tint setting is past the default, from 0 to 1.
     pub(crate) fn tint_above_default(&self) -> f32 {
@@ -100,6 +157,237 @@ impl Theme {
     /// Returns the window background color.
     pub fn background_color(&self) -> Color {
         if self.dark { Color::gray(0.07) } else { Color::gray(0.95) }
+    }
+}
+
+/// The part a piece of glass plays in the interface. Widgets ask the theme
+/// for the material of their role with [`Theme::material_for`], so a theme
+/// can tune toolbars apart from buttons, or sheets apart from menus.
+///
+/// Every role starts from one of the preset fields of [`Theme`]. In a theme
+/// file a role is written in snake case, as [`SurfaceRole::name`] returns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SurfaceRole {
+    /// Buttons, fields, menu buttons, steppers, checkboxes and color wells.
+    /// Uses [`Theme::regular`].
+    Control,
+    /// Clear buttons over photos and video. Uses [`Theme::clear`].
+    ControlOverMedia,
+    /// Bars along an edge of the window, such as the tab bar. Uses
+    /// [`Theme::regular`].
+    Bar,
+    /// Groups of buttons on one piece of glass: button groups and split
+    /// buttons. Uses [`Theme::regular`].
+    Toolbar,
+    /// A sidebar beside the content. Uses [`Theme::thick`].
+    Sidebar,
+    /// Panels at a fixed place, the default of
+    /// [`Panel`](crate::widgets::panel::Panel). Uses [`Theme::thick`].
+    Panel,
+    /// Glass cards that group content in a page. Uses [`Theme::thick`].
+    Card,
+    /// Menus, combo box lists and other popups that grow out of their
+    /// control. Uses [`Theme::thick`].
+    Menu,
+    /// Tooltips. Uses [`Theme::thick`].
+    Tooltip,
+    /// Sheets that slide up from the bottom. Uses [`Theme::thick`].
+    Sheet,
+    /// Alerts and modal dialogs over a dimmed window. Uses [`Theme::thick`].
+    Dialog,
+    /// Windows inside the window. Uses [`Theme::thick`].
+    Window,
+    /// Toasts. Uses [`Theme::thick`].
+    Toast,
+    /// The plate of glass under a dragged item. Uses [`Theme::regular`].
+    Lifted,
+    /// The lens a slider, switch or segment thumb turns into while it is
+    /// held, and the loupe of the color picker. Uses [`Theme::lens`].
+    Lens,
+    /// The lifted selection of a tab bar. Uses [`Theme::blob`].
+    Selection,
+    /// The glass that bends the labels under the lifted selection. Uses
+    /// [`Theme::blob_labels`].
+    SelectionLabels,
+}
+
+/// A preset field of [`Theme`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Preset {
+    Regular,
+    Clear,
+    Thick,
+    Lens,
+    Blob,
+    BlobLabels,
+}
+
+impl Preset {
+    pub(crate) const ALL: [Preset; 6] =
+        [Preset::Regular, Preset::Clear, Preset::Thick, Preset::Lens, Preset::Blob, Preset::BlobLabels];
+
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Preset::Regular => "regular",
+            Preset::Clear => "clear",
+            Preset::Thick => "thick",
+            Preset::Lens => "lens",
+            Preset::Blob => "blob",
+            Preset::BlobLabels => "blob_labels",
+        }
+    }
+
+    /// The constant on [`Material`] the default theme uses.
+    pub(crate) const fn constant(self) -> (&'static str, Material) {
+        match self {
+            Preset::Regular => ("REGULAR", Material::REGULAR),
+            Preset::Clear => ("CLEAR", Material::CLEAR),
+            Preset::Thick => ("THICK", Material::THICK),
+            Preset::Lens => ("LENS", Material::LENS),
+            Preset::Blob => ("BLOB", Material::BLOB),
+            Preset::BlobLabels => ("BLOB_LABELS", Material::BLOB_LABELS),
+        }
+    }
+}
+
+impl SurfaceRole {
+    /// The number of roles.
+    pub const COUNT: usize = 17;
+
+    /// Every role, in the order of the declaration.
+    pub const ALL: [SurfaceRole; SurfaceRole::COUNT] = [
+        SurfaceRole::Control,
+        SurfaceRole::ControlOverMedia,
+        SurfaceRole::Bar,
+        SurfaceRole::Toolbar,
+        SurfaceRole::Sidebar,
+        SurfaceRole::Panel,
+        SurfaceRole::Card,
+        SurfaceRole::Menu,
+        SurfaceRole::Tooltip,
+        SurfaceRole::Sheet,
+        SurfaceRole::Dialog,
+        SurfaceRole::Window,
+        SurfaceRole::Toast,
+        SurfaceRole::Lifted,
+        SurfaceRole::Lens,
+        SurfaceRole::Selection,
+        SurfaceRole::SelectionLabels,
+    ];
+
+    /// Returns the name of the role in snake case, as theme files write it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            SurfaceRole::Control => "control",
+            SurfaceRole::ControlOverMedia => "control_over_media",
+            SurfaceRole::Bar => "bar",
+            SurfaceRole::Toolbar => "toolbar",
+            SurfaceRole::Sidebar => "sidebar",
+            SurfaceRole::Panel => "panel",
+            SurfaceRole::Card => "card",
+            SurfaceRole::Menu => "menu",
+            SurfaceRole::Tooltip => "tooltip",
+            SurfaceRole::Sheet => "sheet",
+            SurfaceRole::Dialog => "dialog",
+            SurfaceRole::Window => "window",
+            SurfaceRole::Toast => "toast",
+            SurfaceRole::Lifted => "lifted",
+            SurfaceRole::Lens => "lens",
+            SurfaceRole::Selection => "selection",
+            SurfaceRole::SelectionLabels => "selection_labels",
+        }
+    }
+
+    /// Returns the role with this [`name`](SurfaceRole::name).
+    pub fn from_name(name: &str) -> Option<SurfaceRole> {
+        SurfaceRole::ALL.into_iter().find(|r| r.name() == name)
+    }
+
+    /// Returns the name of the preset field of [`Theme`] the role starts
+    /// from, such as `"regular"`.
+    pub const fn preset_name(self) -> &'static str {
+        self.preset().name()
+    }
+
+    pub(crate) const fn preset(self) -> Preset {
+        match self {
+            SurfaceRole::Control | SurfaceRole::Bar | SurfaceRole::Toolbar | SurfaceRole::Lifted => {
+                Preset::Regular
+            }
+            SurfaceRole::ControlOverMedia => Preset::Clear,
+            SurfaceRole::Sidebar
+            | SurfaceRole::Panel
+            | SurfaceRole::Card
+            | SurfaceRole::Menu
+            | SurfaceRole::Tooltip
+            | SurfaceRole::Sheet
+            | SurfaceRole::Dialog
+            | SurfaceRole::Window
+            | SurfaceRole::Toast => Preset::Thick,
+            SurfaceRole::Lens => Preset::Lens,
+            SurfaceRole::Selection => Preset::Blob,
+            SurfaceRole::SelectionLabels => Preset::BlobLabels,
+        }
+    }
+}
+
+/// Materials for single [`SurfaceRole`]s, in place of the preset fields of
+/// [`Theme`]. Empty by default. It is a fixed table, so reading it never
+/// allocates.
+///
+/// ```
+/// # use rust_glass::{Material, RoleOverrides, SurfaceRole};
+/// const ROLES: RoleOverrides = RoleOverrides::NONE
+///     .with(SurfaceRole::Toolbar, Material { blur: 3.0, ..Material::REGULAR });
+/// assert_eq!(ROLES.get(SurfaceRole::Toolbar).map(|m| m.blur), Some(3.0));
+/// assert!(ROLES.get(SurfaceRole::Control).is_none());
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoleOverrides {
+    materials: [Option<Material>; SurfaceRole::COUNT],
+}
+
+impl Default for RoleOverrides {
+    fn default() -> Self {
+        RoleOverrides::NONE
+    }
+}
+
+impl RoleOverrides {
+    /// No overrides: every role uses its preset field.
+    pub const NONE: RoleOverrides = RoleOverrides { materials: [None; SurfaceRole::COUNT] };
+
+    /// Returns the table with `material` set for `role`.
+    pub const fn with(mut self, role: SurfaceRole, material: Material) -> Self {
+        self.materials[role as usize] = Some(material);
+        self
+    }
+    /// Returns the material set for `role`, if any.
+    pub fn get(&self, role: SurfaceRole) -> Option<&Material> {
+        self.materials[role as usize].as_ref()
+    }
+    /// Returns the material set for `role` to change it in place, if any.
+    pub fn get_mut(&mut self, role: SurfaceRole) -> Option<&mut Material> {
+        self.materials[role as usize].as_mut()
+    }
+    /// Sets the material of `role`.
+    pub fn set(&mut self, role: SurfaceRole, material: Material) {
+        self.materials[role as usize] = Some(material);
+    }
+    /// Removes the material of `role`, so it uses its preset field again, and
+    /// returns what was set.
+    pub fn remove(&mut self, role: SurfaceRole) -> Option<Material> {
+        self.materials[role as usize].take()
+    }
+    /// Returns `true` when no role has a material of its own.
+    pub fn is_empty(&self) -> bool {
+        self.materials.iter().all(Option::is_none)
+    }
+    /// Returns the roles that have a material of their own, in the order of
+    /// [`SurfaceRole::ALL`].
+    pub fn iter(&self) -> impl Iterator<Item = (SurfaceRole, &Material)> {
+        SurfaceRole::ALL.into_iter().filter_map(|r| self.get(r).map(|m| (r, m)))
     }
 }
 

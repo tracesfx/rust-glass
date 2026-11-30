@@ -509,6 +509,75 @@ fn configure(ctx: &mut Context) {
 | `regular`, `clear`, `thick`, `lens`, `blob`, `blob_labels` | presets | Materials used by the widgets. |
 | `control_height`, `spacing` | `36`, `10` | Sizes in points. |
 | `body_size`, `caption_size`, `title_size` | `14`, `12`, `24` | Font sizes. |
+| `roles` | empty | Materials for single surface roles, below. |
+
+### Surface roles
+
+Widgets do not read the preset fields directly. Each asks for the material of its role with `theme.material_for(role)`. A role uses one of the preset fields, unless `theme.roles` sets a material of its own. So a theme can give toolbars less blur than buttons, or sheets more than menus, without touching the other widgets.
+
+| Role | Preset | Used by |
+| --- | --- | --- |
+| `Control` | `regular` | Buttons, fields, menu buttons, steppers, checkboxes, color wells |
+| `ControlOverMedia` | `clear` | Clear buttons |
+| `Bar` | `regular` | The tab bar |
+| `Toolbar` | `regular` | Button groups and split buttons |
+| `Sidebar`, `Panel`, `Card` | `thick` | `Panel` (with `.role(..)`), glass cards |
+| `Menu`, `Tooltip` | `thick` | Popups, menus, combo boxes, tooltips |
+| `Sheet`, `Dialog`, `Window`, `Toast` | `thick` | Sheets, alerts and modals, windows, toasts |
+| `Lifted` | `regular` | The plate under a dragged item |
+| `Lens` | `lens` | Lifted thumbs, the loupe of the color picker |
+| `Selection`, `SelectionLabels` | `blob`, `blob_labels` | The lifted tab bar selection |
+
+```rust
+use rust_glass::prelude::*;
+
+fn tune(ctx: &mut Context) {
+    let toolbar = Material { blur: 3.0, ..ctx.theme.regular };
+    ctx.theme.roles.set(SurfaceRole::Toolbar, toolbar);
+    // Changing a preset changes every role that uses it and has no material of its own.
+    ctx.theme.thick.blur = 14.0;
+    assert_eq!(ctx.theme.material_for(SurfaceRole::Sheet).blur, 14.0);
+}
+
+// Your own glass asks for a role too.
+fn sidebar(ctx: &mut Context, r: Rect) {
+    Panel::new("sidebar", r).role(SurfaceRole::Sidebar).show(ctx, |ui| {
+        ui.label("Library");
+    });
+}
+```
+
+### Theme files
+
+With the `toml` feature, a theme reads from and writes to a TOML file, so one look can be shared by many apps. `cargo add rust-glass --features toml`.
+
+```rust
+use rust_glass::prelude::*;
+
+#[cfg(feature = "toml")]
+fn load_theme(ctx: &mut Context) -> Result<(), String> {
+    ctx.theme = Theme::load("glass-theme.toml")?;
+    ctx.theme.save("copy.toml")
+}
+```
+
+A file names only what it changes. Everything else keeps its default, and a material table changes only the fields it names: `[thick]` starts from `Material::THICK`, and a role starts from the preset it uses. `to_toml` and `save` write only the values that differ from the defaults. Colors are hex strings, `"#RRGGBB"` or `"#RRGGBBAA"`, or `[r, g, b, a]` arrays from 0 to 1. A tint of `"#00000000"` means no tint. Misspelled fields and unknown roles are errors.
+
+```toml
+accent = "#FF2D6F"
+glass_tint = 0.2
+
+[thick]
+blur = 14
+
+[roles.toolbar]
+blur = 3.0
+tint = "#30B0C766"
+```
+
+The `serde` feature alone derives `Serialize` and `Deserialize` for `Theme`, `Material`, `Color`, `Corner`, `Vec2` and `Rect`, for other formats. Themes and materials there are written the same way: only what differs from `Theme::default()` and `Material::REGULAR`.
+
+`theme.to_rust_source(Some(&material))` writes the same as a Rust file with `pub fn theme() -> Theme` and `pub fn material() -> Material`, leaving out the defaults. `theme.to_rust()` and `material.to_rust()` give just the expression.
 
 Text uses the interface font of the platform. `ctx.text.add_font(bytes)` registers a font file, and `ctx.text.sans = "Family".into()` switches to it.
 
@@ -516,7 +585,7 @@ Text uses the interface font of the platform. `ctx.text.add_font(bytes)` registe
 
 A `Material` holds every parameter of the glass. Presets: `REGULAR` for controls and bars, `CLEAR` for controls over photos and video, `THICK` for menus and panels, `LENS` for lifted thumbs, `BLOB` for the tab bar selection.
 
-Start from a preset and change what you need. The Material Lab page of the showcase edits most of this live.
+Start from a preset and change what you need. The Glass Studio page of the showcase has a slider for every field, previews the result on real controls, and exports it as Rust or TOML.
 
 ```rust
 use rust_glass::prelude::*;
@@ -535,7 +604,7 @@ fn toolbar(ctx: &mut Context) {
         ui.label("Teal");
     });
 
-    // Used by every widget from now on.
+    // Used by every widget whose role uses the regular preset from now on.
     ctx.theme.regular.dispersion = 0.2;
 }
 ```
@@ -549,7 +618,7 @@ Parameters that change the look the most:
 - `rim`, `dark_edge`, `inner_glow`: light on the edge.
 - `shadow`, `shadow_radius`, `shadow_tint`: the shadow, and how much color it carries.
 - `glass_tint_response`: how much the `glass_tint` setting applies. Set it to 0 for a lens that sits above its own label, or the label turns milky.
-- `liquidity`: how liquid the glass feels in motion, from 0 (rigid) to 1. Thumbs read it from `theme.lens`, the tab bar from `theme.blob`. Liquid glass stretches more as it speeds up and slows down, and wobbles longer before it settles.
+- `liquidity`: how liquid the glass feels in motion, from 0 (rigid) to 1. Thumbs read it from the `Lens` role, the tab bar from the `Selection` role. Liquid glass stretches more as it speeds up and slows down, and wobbles longer before it settles.
 
 A press lights the glass where it touches, the way iOS does. Buttons get it through `PressEffect::apply`; for your own glass, set `glass.glow = Some((position, strength))` or call `.glow(position, strength)`.
 
@@ -604,7 +673,7 @@ fn badge(ui: &mut Ui, text: &str) {
     let layout = ui.layout_text(text, &TextStyle::new(13.0).weight(Weight::Semibold));
     let r = ui.allocate(layout.size + vec2(28.0, 14.0));
     let id = ui.next_id();
-    let material = ui.ctx.theme.regular;
+    let material = ui.ctx.theme.material_for(SurfaceRole::Control);
     let surface = ui.glass(id, r, Corner::Capsule, material, true);
     ui.painter().text_centered(r, &layout, surface.text_color(), 1.0);
 }
@@ -614,7 +683,7 @@ fn drops(ui: &mut Ui, gap: f32) {
     let r = ui.allocate(vec2(200.0, 60.0));
     let left = GlassShape::new(rect(r.min.x, r.min.y, 60.0, 60.0), Corner::Capsule);
     let right = GlassShape::new(rect(r.min.x + 60.0 + gap, r.min.y, 60.0, 60.0), Corner::Capsule);
-    let mut glass = Glass::group(vec![left, right], ui.ctx.theme.regular).fuse(20.0);
+    let mut glass = Glass::group(vec![left, right], ui.ctx.theme.material_for(SurfaceRole::Control)).fuse(20.0);
     let id = ui.next_id();
     ui.ctx.prepare_glass(id, &mut glass, true);
     ui.painter().glass(&glass);

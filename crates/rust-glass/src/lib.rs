@@ -49,6 +49,7 @@ pub mod material;
 pub mod paint;
 pub mod text;
 pub mod theme;
+mod theme_io;
 pub mod ui;
 pub mod widgets;
 
@@ -64,7 +65,7 @@ pub use geometry::{Rect, Vec2, rect, vec2};
 pub use icon::Icon;
 pub use material::{Corner, Glass, GlassShape, Material};
 pub use paint::{ImageId, Painter};
-pub use theme::{Surface, Theme};
+pub use theme::{RoleOverrides, Surface, SurfaceRole, Theme};
 pub use ui::{Ui, Widget};
 /// The windowing library rust-glass runs on, for [`App::window_created`].
 pub use winit;
@@ -94,6 +95,7 @@ pub mod prelude {
     pub use crate::widgets::window::Window;
     pub use crate::{
         App, Color, Context, Corner, FrameInfo, Glass, GlassShape, Icon, Id, ImageId, Material, Options,
-        Order, Quality, Rect, Response, Sense, Surface, Theme, Ui, Vec2, Widget, rect, run, vec2,
+        Order, Quality, Rect, Response, Sense, Surface, SurfaceRole, Theme, Ui, Vec2, Widget, rect, run,
+        vec2,
     };
 }

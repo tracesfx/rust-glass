@@ -6,6 +6,7 @@ use crate::geometry::{Rect, Vec2, lerp, smoothstep, vec2};
 use crate::icon::Icon;
 use crate::material::{Corner, Glass};
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 use crate::widgets::press::PressEffect;
 
@@ -101,7 +102,8 @@ impl<'a> Window<'a> {
         } else {
             r.scale_from_center(lerp(0.82, 1.0, k), lerp(0.82, 1.0, k))
         };
-        let mut g = Glass::new(body, Corner::Radius(26.0), ctx.theme.thick).presence(k);
+        let mut g =
+            Glass::new(body, Corner::Radius(26.0), ctx.theme.material_for(SurfaceRole::Window)).presence(k);
         g.material.shadow *= 1.0 + 0.35 * held;
         g.material.shadow_y *= 1.0 + 0.3 * held;
         let a = ctx.prepare_glass(id, &mut g, false);

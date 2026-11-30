@@ -26,6 +26,7 @@ More pictures are in the [preview folder](https://github.com/MasterKPG/rust-glas
 - All motion runs on springs, so it can be interrupted at any time and looks the same at any frame rate
 - Elements morph from one view into another, and content comes into focus as menus, dialogs and pages appear
 - Settings for glass tint, reduced transparency, reduced motion and increased contrast
+- Themes as data: widgets ask for the material of their role, such as toolbar or sheet, and a theme file in TOML changes only what it names (`toml` feature)
 - Keyboard focus, and screen reader support through [AccessKit](https://accesskit.dev)
 - Scrolling on one or two axes, and lists of any length that only lay out the visible rows
 - Drag and drop, and lists that reorder by dragging
@@ -82,7 +83,7 @@ The [guide](https://github.com/MasterKPG/rust-glass/blob/main/crates/rust-glass/
 
 ## Showcase
 
-The showcase has a page for every group of widgets and a lab to edit the glass material live.
+The showcase has a page for every group of widgets, and Glass Studio: a slider for every material and theme setting, a live preview on real controls, and export as a Rust file or a TOML theme file.
 
 ```bash
 git clone https://github.com/MasterKPG/rust-glass
@@ -90,7 +91,7 @@ cd rust-glass
 cargo run --release -p showcase
 ```
 
-Drop an image on the window to use it as the wallpaper. To render every page to PNG without a window and print timings, run `cargo run --release -p showcase -- --capture captures`. `--bench FILE` writes the frame budget of every page and of a set of interactions, and `--compare BASE HEAD` fails when HEAD is more than 15 percent worse than BASE.
+Drop an image on the window to use it as the wallpaper, or a `.toml` theme file to load it. To render every page to PNG without a window and print timings, run `cargo run --release -p showcase -- --capture captures`. `--bench FILE` writes the frame budget of every page and of a set of interactions, and `--compare BASE HEAD` fails when HEAD is more than 15 percent worse than BASE.
 
 ## How the glass is drawn
 

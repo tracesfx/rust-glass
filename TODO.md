@@ -14,13 +14,11 @@ Short-term work. The long-term plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] `Glass::shapes` is a `Vec`, so every glass element allocates once per frame; an inline list for one or two shapes would avoid it (breaking change)
 - [ ] Check after a few pushes whether the frame budget on the macOS runner is steady enough at 15 percent, or needs a third run per side
 
-### Glass Studio: export settings as Rust
-- [ ] Turn the Material Lab into Glass Studio: sliders for every `Material` field and the theme settings (glass tint, accent, dark mode, contrast, reduce transparency and motion)
-- [ ] Live preview on a set of real controls (button, toggle, slider, tab bar, menu) over any wallpaper
-- [ ] "Export as Rust" writes a `glass_theme.rs` with `pub fn material() -> Material` and `pub fn theme() -> Theme`, leaving out values that match the defaults, ready to drop into a project
-- [ ] Copy the same code to the clipboard
-- [ ] Load an exported file back by parsing the values it wrote
-- [ ] Doc test that compiles an exported file
+### Glass Studio
+- [ ] Load an exported Rust file back by parsing the values it wrote (TOML loads already)
+- [ ] Save the lens material in the TOML file too, or a second file, so a Load restores the whole session
+- [ ] A file dialog for export and load, instead of fixed names in the current folder
+- [ ] Tune the role of the glass under the pointer: click a control in the preview to pick its role
 
 ### Components missing next to Apple's set
 - [ ] Toolbar: grouped items on one piece of glass, flexible and fixed spacers, overflow menu
@@ -54,6 +52,7 @@ Short-term work. The long-term plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] egui integration (the approach is in the roadmap)
 
 ## Done (recent)
+- [x] Themes as data and Glass Studio (2026-11-30): `serde` and `toml` features with partial theme files and hex colors; `SurfaceRole` and `Theme::material_for` with a per-role override table, used by every built-in widget with the same pixels as before; Glass Studio with a slider for every material and theme setting, a live preview, export as Rust and TOML, copy and load; a test that compiles an exported file
 - [x] v0.4 speed work (2026-11-28): the inside of large blurred glass drawn at half resolution (4 percent faster pages at 4K, album and sheet transitions 5 to 11 percent, same picture within one step of 8 bit color); `Quality` with an automatic step that drops glass shadows first (12 to 16 percent at 4K, a fifth of a menu or sheet opening); renderer lists and widget state reused from frame to frame (about 450 allocations per frame down to about 330, the rest inside wgpu), with the count in the frame budget
 - [x] Fixes (2026-11-28): caret after a new line in multi-line fields, segmented selection centered at every scale, dark glass edges without a light band, a tighter tab bar blob checked against the iOS 27 clips
 - [x] Speed pass (2026-11-27): frame budget per page and per interaction, checked in CI against the commit before; blurred glass skips the sharp copy (captures down about 70 percent); springs stop once their motion no longer shows (a switch rests after 61 frames instead of 153). Shader variants without the lens were measured and dropped: the branches are the same across a draw, so they cost nothing to skip

@@ -3,6 +3,7 @@
 use crate::context::{Context, Id, Order, Sense};
 use crate::geometry::Rect;
 use crate::material::{Corner, Glass, Material};
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 
 /// Glass panel at a fixed place above the content.
@@ -11,6 +12,7 @@ pub struct Panel {
     rect: Rect,
     corner: Corner,
     material: Option<Material>,
+    role: SurfaceRole,
     pad: f32,
     adaptive: bool,
     order: Order,
@@ -24,6 +26,7 @@ impl Panel {
             rect,
             corner: Corner::Radius(28.0),
             material: None,
+            role: SurfaceRole::Panel,
             pad: 14.0,
             adaptive: false,
             order: Order::Bar,
@@ -34,9 +37,17 @@ impl Panel {
         self.corner = corner.into();
         self
     }
-    /// Sets the material. The default is the theme's thick glass.
+    /// Sets the material. The default is the material of the panel's role.
     pub fn material(mut self, material: Material) -> Self {
         self.material = Some(material);
+        self
+    }
+    /// Sets the role the panel's glass plays, such as
+    /// [`SurfaceRole::Sidebar`]. The default is [`SurfaceRole::Panel`], which
+    /// uses the theme's thick glass. A material set with [`Panel::material`]
+    /// comes first.
+    pub fn role(mut self, role: SurfaceRole) -> Self {
+        self.role = role;
         self
     }
     /// Sets the space between the edge and the content. The default is 14.
@@ -61,7 +72,7 @@ impl Panel {
         self.rect = self.rect.snap(ctx.pixels_per_point);
         let layer = ctx.layer(self.id, self.order);
         ctx.interact(self.id.with("block"), self.rect, Rect::EVERYTHING, layer, Sense::Hover);
-        let m = self.material.unwrap_or(ctx.theme.thick);
+        let m = self.material.unwrap_or_else(|| ctx.theme.material_for(self.role));
         let mut g = Glass::new(self.rect, self.corner, m);
         let a = ctx.prepare_glass(self.id, &mut g, self.adaptive);
         ctx.painter(layer, Rect::EVERYTHING).glass(&g);

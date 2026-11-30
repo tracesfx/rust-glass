@@ -106,6 +106,38 @@ impl Color {
         let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
         (byte(self.r) << 16) | (byte(self.g) << 8) | byte(self.b)
     }
+    /// Reads a color from `"#RRGGBB"` or `"#RRGGBBAA"`. The `#` is optional.
+    ///
+    /// ```
+    /// # use rust_glass::Color;
+    /// assert_eq!(Color::from_hex_str("#0A84FF"), Some(Color::BLUE));
+    /// assert_eq!(Color::from_hex_str("0A84FF80"), Some(Color::BLUE.alpha(128.0 / 255.0)));
+    /// assert_eq!(Color::from_hex_str("blue"), None);
+    /// ```
+    pub fn from_hex_str(text: &str) -> Option<Color> {
+        let digits = text.trim().strip_prefix('#').unwrap_or(text.trim());
+        if !(digits.len() == 6 || digits.len() == 8) || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let v = u32::from_str_radix(digits, 16).ok()?;
+        Some(if digits.len() == 6 {
+            Color::hex(v)
+        } else {
+            Color::hex(v >> 8).alpha((v & 255) as f32 / 255.0)
+        })
+    }
+    /// Returns the color as `"#RRGGBB"`, or `"#RRGGBBAA"` when it is not
+    /// opaque. Each component is rounded to 8 bits.
+    ///
+    /// ```
+    /// # use rust_glass::Color;
+    /// assert_eq!(Color::BLUE.to_hex_string(), "#0A84FF");
+    /// assert_eq!(Color::BLUE.alpha(0.8).to_hex_string(), "#0A84FFCC");
+    /// ```
+    pub fn to_hex_string(self) -> String {
+        let a = (self.a.clamp(0.0, 1.0) * 255.0).round() as u32;
+        if a == 255 { format!("#{:06X}", self.to_hex()) } else { format!("#{:06X}{a:02X}", self.to_hex()) }
+    }
 
     /// Creates an opaque color from hue, saturation and value, each 0 to 1.
     pub fn from_hsv(hue: f32, saturation: f32, value: f32) -> Color {

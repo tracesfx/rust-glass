@@ -48,7 +48,9 @@ jobs:
 
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy -p rust-glass --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo test -p rust-glass --all-features --locked
       - run: cargo package -p rust-glass --locked
 
       - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10

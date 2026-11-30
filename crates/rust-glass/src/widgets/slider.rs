@@ -10,6 +10,7 @@ use crate::geometry::{Rect, smoothstep, vec2};
 use crate::input::Key;
 use crate::material::Corner;
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::{Ui, Widget};
 use crate::widgets::press::rubber_band;
 use crate::widgets::thumb::{load_thumb, store_thumb, thumb_glass, thumb_rect};
@@ -301,7 +302,7 @@ impl Widget for Stepper<'_> {
             let c = ui.surface.fill_color();
             ui.painter().fill(bar, Corner::Capsule, c);
         } else {
-            let m = ui.ctx.theme.regular;
+            let m = ui.ctx.theme.material_for(SurfaceRole::Control);
             let mut g = crate::material::Glass::new(bar, Corner::Capsule, m);
             color = ui.ctx.prepare_glass(id, &mut g, true).surface().text_color();
             g.brightness = 0.02 * ga.amount.max(gb.amount).max(0.0);

@@ -224,7 +224,7 @@ fn album_detail(
 }
 
 fn mini_player(state: &mut State, ctx: &mut Context, cover: &dyn Fn(usize) -> ImageId, bar: Rect) {
-    let material = ctx.theme.regular;
+    let material = ctx.theme.material_for(SurfaceRole::Bar);
     Panel::new("mini player", bar).corner(Corner::Capsule).material(material).padding(0.0).adaptive().show(
         ctx,
         |ui| {

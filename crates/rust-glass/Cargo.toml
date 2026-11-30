@@ -23,3 +23,14 @@ pollster = "1"
 arboard = { version = "3", default-features = false }
 unicode-segmentation = "1"
 log = "0.4"
+serde = { version = "1", features = ["derive"], optional = true }
+toml = { version = "1", optional = true }
+
+[features]
+## Serialize and Deserialize for colors, geometry, materials and themes.
+serde = ["dep:serde"]
+## Theme files in TOML: `Theme::from_toml`, `to_toml`, `load` and `save`.
+toml = ["serde", "dep:toml"]
+
+[package.metadata.docs.rs]
+all-features = true

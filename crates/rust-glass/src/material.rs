@@ -10,6 +10,7 @@ use crate::geometry::{Rect, Vec2, lerp, vec2};
 /// where the straight edge ends, as on Apple platforms. A plain number
 /// converts to [`Corner::Radius`].
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Corner {
     /// Continuous corners that look like a circular corner of this radius.
     Radius(f32),
@@ -70,7 +71,16 @@ impl Corner {
 /// Light passing through the curved part bends towards the middle, so the
 /// edge shows the backdrop from further inside. Start from a preset such as
 /// [`Material::REGULAR`] and change what you need.
+///
+/// With the `serde` feature a material serializes as the fields that differ
+/// from [`Material::REGULAR`], and the fields a file leaves out are taken
+/// from it.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(from = "crate::theme_io::MaterialPatch", into = "crate::theme_io::MaterialPatch")
+)]
 pub struct Material {
     /// How far the curved edge bends the backdrop towards the middle.
     pub refraction: f32,

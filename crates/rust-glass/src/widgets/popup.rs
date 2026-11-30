@@ -7,6 +7,7 @@ use crate::input::Key;
 use crate::material::{Corner, Glass, Material};
 use crate::paint::Painter;
 use crate::text::{TextStyle, Weight};
+use crate::theme::SurfaceRole;
 use crate::ui::Ui;
 
 #[derive(Clone, Copy, Default)]
@@ -77,7 +78,7 @@ pub fn popup(ctx: &mut Context, id: Id, anchor: Rect, width: f32, f: impl FnOnce
     let layer = ctx.layer(key, Order::Popup);
     ctx.interact(key.with("block"), shape, Rect::EVERYTHING, layer, Sense::Hover);
 
-    let m = ctx.theme.regular.lerp(&ctx.theme.thick, t);
+    let m = ctx.theme.material_for(SurfaceRole::Control).lerp(&ctx.theme.material_for(SurfaceRole::Menu), t);
     let radius = lerp(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
     // The bubble fades in and out over the same stretch in which the
     // control that opened it fades the other way, so the two cross over
@@ -190,7 +191,7 @@ pub fn tooltip(ctx: &mut Context, id: Id, anchor: Rect, text: &str) {
     let e = smoothstep(0.0, 1.0, t);
     let r = r.scale_from_center(0.9 + 0.1 * e, 0.9 + 0.1 * e);
     let layer = ctx.layer(Id::new("tooltip"), Order::Tooltip);
-    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.thick).presence(e);
+    let mut g = Glass::new(r, Corner::Capsule, ctx.theme.material_for(SurfaceRole::Tooltip)).presence(e);
     g.material.shadow_radius = 14.0;
     g.material.shadow_y = 5.0;
     let a = ctx.prepare_glass(key, &mut g, false);
