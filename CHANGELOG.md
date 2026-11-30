@@ -4,6 +4,13 @@ All notable changes are listed here. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- Glass in any shape. `GlassShape::ellipse` draws a true ellipse, `GlassShape::polygon`, `polygon_in`, `regular_polygon` and `star` closed polygons, convex or not, with rounded corners, and `GlassShape::path` and `segment` a pill along a line. `GlassShape::icon` gives glass the outline of any built in icon, and `GlassShape::mask` that of a `GlassMask`: a signed distance field made once from an alpha image (`Context::add_glass_mask`), an SVG path (`Context::add_glass_path`) or text (`Context::add_glass_text`). Every kind refracts, lights and casts its shadow along its own outline, and fuses with every other kind in the same `Glass`. `ShapeKind` is the new `GlassShape::kind` field. Polygon and path points go to the GPU in one buffer that is reused from frame to frame, the fields in one atlas texture.
+- The Material Lab of the showcase has a shape picker for its lens: rounded rectangle, ellipse, star, hexagon, icon and text. `--capture` renders the lens in each shape.
+
+### Changed
+- `GlassShape` has a `kind` field and is `Clone` but no longer `Copy`, as polygons keep their points in an `Arc`. `GlassShape::new` makes the same rounded rectangles as before, and they draw exactly as fast.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added

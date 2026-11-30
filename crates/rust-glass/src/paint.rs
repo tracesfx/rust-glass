@@ -8,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, lerp, vec2};
 use crate::icon::Icon;
-use crate::material::{Corner, Glass, Material};
+use crate::material::{Corner, Glass, GlassShape, Material, ShapeKind};
 use crate::text::{TextEngine, TextLayout};
 
 #[repr(C)]
@@ -44,13 +44,26 @@ pub(crate) struct MaskInst {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
 pub(crate) struct GShapeInst {
+    /// Center and half size of the rectangle around the shape.
     pub center: [f32; 2],
     pub half: [f32; 2],
+    /// Corner radii of a rounded rectangle. Other kinds keep the bits of
+    /// the first entry and the count of their points in [`DrawData::gpoints`].
     pub radius: [f32; 2],
+    /// Exponent of the corner curve of a rounded rectangle. Other kinds
+    /// keep their depth: the largest distance from the outline inwards.
     pub power: f32,
-    pub pad: f32,
+    /// One of the `SHAPE_*` kinds.
+    pub kind: u32,
     pub tint: [f32; 4],
 }
+
+/// Kinds of glass shape, as the shader knows them.
+pub(crate) const SHAPE_ROUNDED: u32 = 0;
+pub(crate) const SHAPE_ELLIPSE: u32 = 1;
+pub(crate) const SHAPE_POLYGON: u32 = 2;
+pub(crate) const SHAPE_PATH: u32 = 3;
+pub(crate) const SHAPE_MASK: u32 = 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
@@ -128,6 +141,11 @@ pub(crate) struct DrawData {
     pub shapes: Vec<ShapeInst>,
     pub glasses: Vec<GlassInst>,
     pub gshapes: Vec<GShapeInst>,
+    /// Points of glass shapes other than rounded rectangles, in pixels.
+    pub gpoints: Vec<[f32; 4]>,
+    /// Distance fields of mask, icon and text glass. Kept from frame to
+    /// frame.
+    pub sdf: crate::sdf::Atlas,
     pub masks: Vec<MaskInst>,
     pub cmds: Vec<Cmd>,
     /// Keys of measured elements, in probe order.
@@ -162,6 +180,7 @@ impl Paint {
         d.shapes.clear();
         d.glasses.clear();
         d.gshapes.clear();
+        d.gpoints.clear();
         d.masks.clear();
         d.cmds.clear();
         d.probes.clear();
@@ -525,6 +544,65 @@ impl Painter<'_> {
         self.opacity = opacity;
     }
 
+    /// Fills in a glass shape that is not a rounded rectangle, with its
+    /// points or field, and returns its depth in points.
+    fn outline(&mut self, sh: &GlassShape, size: Vec2, inst: &mut GShapeInst) -> f32 {
+        let s = self.paint.ppp;
+        let d = &mut self.paint.data;
+        let start = d.gpoints.len() as u32;
+        let o = sh.rect.min;
+        let at = |p: Vec2| [(o.x + p.x * size.x) * s, (o.y + p.y * size.y) * s];
+        let (kind, count, depth) = match &sh.kind {
+            ShapeKind::RoundedRect | ShapeKind::Ellipse => (SHAPE_ELLIPSE, 0, size.x.min(size.y) * 0.5),
+            ShapeKind::Polygon { points, rounding } if points.len() >= 3 => {
+                let point = |i: usize| {
+                    let [x, y] = at(points[i]);
+                    vec2(x, y)
+                };
+                let depth = crate::sdf::push_polygon(&mut d.gpoints, points.len(), point, rounding * s);
+                (SHAPE_POLYGON, points.len() as u32, depth / s)
+            }
+            ShapeKind::Path { points, width } if !points.is_empty() => {
+                for &p in points.iter() {
+                    let [x, y] = at(p);
+                    d.gpoints.push([x, y, 0.0, 0.0]);
+                }
+                (SHAPE_PATH, points.len() as u32, (width * 0.5).max(0.25))
+            }
+            ShapeKind::Mask(_) | ShapeKind::Icon(_) => {
+                let mask = match sh.kind {
+                    ShapeKind::Icon(icon) => d.sdf.icon(icon),
+                    ShapeKind::Mask(mask) => mask,
+                    _ => unreachable!(),
+                };
+                let Some(e) = d.sdf.get(mask) else {
+                    // Not a mask of this context: nothing to draw.
+                    inst.kind = SHAPE_ELLIPSE;
+                    inst.half = [0.0; 2];
+                    return 0.5;
+                };
+                let p = e.pad as f32;
+                let (x0, y0) = (e.x as f32 + p, e.y as f32 + p);
+                let (x1, y1) = ((e.x + e.w) as f32 - p, (e.y + e.h) as f32 - p);
+                d.gpoints.push([x0, y0, x1, y1]);
+                d.gpoints.push([p, 0.0, 0.0, 0.0]);
+                // Texels to points, the shorter way.
+                let k = (size.x / (x1 - x0).max(1.0)).min(size.y / (y1 - y0).max(1.0));
+                (SHAPE_MASK, 0, (e.thickness * k).max(0.5))
+            }
+            // Too few points for an outline.
+            ShapeKind::Polygon { .. } | ShapeKind::Path { .. } => {
+                inst.kind = SHAPE_ELLIPSE;
+                inst.half = [0.0; 2];
+                return 0.5;
+            }
+        };
+        inst.kind = kind;
+        inst.radius = [f32::from_bits(start), f32::from_bits(count)];
+        inst.power = depth * s;
+        depth
+    }
+
     /// Paints a glass element. It bends and blurs everything painted before
     /// it, on this layer and below.
     pub fn glass(&mut self, g: &Glass) {
@@ -544,20 +622,29 @@ impl Painter<'_> {
         let mut min_half = f32::MAX;
         for sh in &g.shapes {
             let size = sh.rect.size().max(Vec2::splat(0.5));
-            let (rad, n) = sh.corner.resolve(size);
             let c = sh.rect.center();
-            min_half = min_half.min(size.x.min(size.y) * 0.5);
             let tint = sh.tint.or(m.tint).unwrap_or(Color::TRANSPARENT);
             // Do not let a missing tint drag neighbours towards black.
             let tint = if tint.a <= 0.0 { m.tint.unwrap_or(Color::WHITE).alpha(0.0) } else { tint };
-            self.paint.data.gshapes.push(GShapeInst {
+            let mut inst = GShapeInst {
                 center: [c.x * s, c.y * s],
                 half: [size.x * 0.5 * s, size.y * 0.5 * s],
-                radius: [rad.x * s, rad.y * s],
-                power: n,
-                pad: 0.0,
+                radius: [0.0; 2],
+                power: 2.0,
+                kind: SHAPE_ROUNDED,
                 tint: tint.to_array(),
-            });
+            };
+            let depth = match sh.kind {
+                ShapeKind::RoundedRect => {
+                    let (rad, n) = sh.corner.resolve(size);
+                    inst.radius = [rad.x * s, rad.y * s];
+                    inst.power = n;
+                    size.x.min(size.y) * 0.5
+                }
+                _ => self.outline(sh, size, &mut inst),
+            };
+            min_half = min_half.min(depth);
+            self.paint.data.gshapes.push(inst);
         }
         // The curved part cannot be wider than the element, and the bend scales
         // with it so small controls keep the same look.

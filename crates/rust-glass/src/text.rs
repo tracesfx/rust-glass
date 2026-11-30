@@ -476,6 +476,52 @@ impl TextEngine {
         entry.map(|e| (e, origin))
     }
 
+    /// Coverage of `text` in `style`, laid out as for painting, scaled to fit
+    /// `width` by `height` pixels: 0 outside the glyphs, 255 inside. Returns the image
+    /// of `width` by `height` pixels and the size of the layout in points.
+    pub(crate) fn rasterize(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: u32,
+        height: u32,
+    ) -> (Vec<u8>, Vec2) {
+        let layout = self.layout(text, style);
+        let size = layout.size.max(Vec2::splat(1.0));
+        let (kx, ky) = (width as f32 / size.x, height as f32 / size.y);
+        let k = kx.min(ky);
+        let (w, h) = (width as usize, height as usize);
+        let mut out = vec![0u8; w * h];
+        let px = layout.font_size * k;
+        for g in &layout.glyphs {
+            let pos = g.pos * k;
+            let (key, x, y) = CacheKey::new(g.font, g.glyph, px, (pos.x, pos.y), g.weight, g.flags);
+            let Some(img) = self.swash.get_image_uncached(&mut self.fonts, key) else { continue };
+            let p = img.placement;
+            let pick = |i: usize| match img.content {
+                SwashContent::Mask => img.data[i],
+                SwashContent::SubpixelMask => img.data[i * 4 + 1],
+                SwashContent::Color => img.data[i * 4 + 3],
+            };
+            for gy in 0..p.height as i32 {
+                let oy = y + gy - p.top;
+                if oy < 0 || oy >= h as i32 {
+                    continue;
+                }
+                for gx in 0..p.width as i32 {
+                    let ox = x + gx + p.left;
+                    if ox < 0 || ox >= w as i32 {
+                        continue;
+                    }
+                    let v = pick((gy * p.width as i32 + gx) as usize);
+                    let o = &mut out[oy as usize * w + ox as usize];
+                    *o = (*o).max(v);
+                }
+            }
+        }
+        (out, size)
+    }
+
     /// Icon rasterized at `px` by `px` pixels.
     pub(crate) fn icon(&mut self, icon: Icon, px: u32) -> Option<AtlasEntry> {
         let k = Key::Icon(icon, px);

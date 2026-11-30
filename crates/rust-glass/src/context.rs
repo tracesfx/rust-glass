@@ -10,8 +10,9 @@ use crate::animation::{Spring, Spring2d, SpringRect, Tuning};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, vec2};
 use crate::input::{Event, Input, Key};
-use crate::material::Glass;
+use crate::material::{Glass, GlassMask};
 use crate::paint::{ImageId, Paint, Painter};
+use crate::sdf;
 use crate::text::{TextEngine, TextStyle, Weight};
 use crate::theme::{Surface, Theme};
 
@@ -1263,6 +1264,75 @@ impl Context {
     /// nothing.
     pub fn remove_image(&mut self, id: ImageId) {
         self.removed_images.push(id);
+    }
+
+    /// Makes glass in the shape of an image: `alpha` holds `width` by
+    /// `height` values, row by row, where 128 and above is inside. The
+    /// outline is turned into a distance field once, here, so call this once
+    /// and keep the mask. Paint it with [`GlassShape::mask`](crate::GlassShape::mask).
+    ///
+    /// ```
+    /// # use rust_glass::prelude::*;
+    /// # fn f(ctx: &mut Context) {
+    /// // A ring, 64 by 64 pixels.
+    /// let alpha: Vec<u8> = (0..64 * 64)
+    ///     .map(|i| {
+    ///         let (x, y) = ((i % 64) as f32 - 31.5, (i / 64) as f32 - 31.5);
+    ///         let r = (x * x + y * y).sqrt();
+    ///         if (18.0..30.0).contains(&r) { 255 } else { 0 }
+    ///     })
+    ///     .collect();
+    /// let ring = ctx.add_glass_mask(64, 64, &alpha);
+    /// let glass = Glass::group(vec![GlassShape::mask(rect(40.0, 40.0, 200.0, 200.0), ring)], Material::CLEAR);
+    /// ctx.painter(0, Rect::EVERYTHING).glass(&glass);
+    /// # }
+    /// ```
+    pub fn add_glass_mask(&mut self, width: u32, height: u32, alpha: &[u8]) -> GlassMask {
+        assert_eq!(alpha.len(), (width * height) as usize, "mask data does not match its size");
+        let (w, h) = sdf::field_size(width as f32, height as f32, 48.0, 512.0);
+        let coverage = sdf::resample(alpha, width, height, w * sdf::SUPER, h * sdf::SUPER);
+        let field = sdf::build(&coverage, w, h);
+        self.paint.data.sdf.add(field, vec2(width as f32, height as f32))
+    }
+
+    /// Makes glass in the shape of a vector path in SVG syntax, such as
+    /// `"M 0 0 L 10 0 L 5 8 Z"`, filled with the non-zero rule. `view_box`
+    /// is the size of the area the path is drawn in, from (0, 0). Call it
+    /// once and keep the mask.
+    pub fn add_glass_path(&mut self, path: &str, view_box: Vec2) -> GlassMask {
+        let (w, h) = sdf::field_size(view_box.x, view_box.y, 48.0, 512.0);
+        let (cw, ch) = (w * sdf::SUPER, h * sdf::SUPER);
+        let mut coverage = vec![0u8; (cw * ch) as usize];
+        let scale =
+            zeno::Transform::scale(cw as f32 / view_box.x.max(1e-3), ch as f32 / view_box.y.max(1e-3));
+        zeno::Mask::new(path)
+            .size(cw, ch)
+            .transform(Some(scale))
+            .style(zeno::Fill::NonZero)
+            .render_into(&mut coverage, None);
+        self.paint.data.sdf.add(sdf::build(&coverage, w, h), view_box)
+    }
+
+    /// Makes glass in the shape of `text`, laid out in `style`. Bold, large
+    /// type makes the best glass. [`GlassMask::size`] is the size of the
+    /// text in points. Call it once and keep the mask.
+    ///
+    /// ```
+    /// # use rust_glass::prelude::*;
+    /// # fn f(ctx: &mut Context, word: &mut Option<GlassMask>) {
+    /// let mask = *word.get_or_insert_with(|| {
+    ///     ctx.add_glass_text("Glass", &TextStyle::new(120.0).weight(Weight::Bold))
+    /// });
+    /// let r = Rect::from_min_size(vec2(40.0, 40.0), mask.size());
+    /// let glass = Glass::group(vec![GlassShape::mask(r, mask)], Material::CLEAR);
+    /// ctx.painter(0, Rect::EVERYTHING).glass(&glass);
+    /// # }
+    /// ```
+    pub fn add_glass_text(&mut self, text: &str, style: &TextStyle) -> GlassMask {
+        let size = self.text.layout(text, style).size.max(vec2(1.0, 1.0));
+        let (w, h) = sdf::field_size(size.x, size.y, 72.0, 1024.0);
+        let (coverage, size) = self.text.rasterize(text, style, w * sdf::SUPER, h * sdf::SUPER);
+        self.paint.data.sdf.add(sdf::build(&coverage, w, h), size)
     }
 
     /// Hides the window. The app keeps running; [`Self::show_window`] brings

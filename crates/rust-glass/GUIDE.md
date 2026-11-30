@@ -555,6 +555,53 @@ A press lights the glass where it touches, the way iOS does. Buttons get it thro
 
 `.adaptive()` lets a panel switch between light and dark with its backdrop. Keep that for small panels.
 
+## Glass in any shape
+
+Most glass is a rounded rectangle, but a `GlassShape` can take any outline. The glass bends, lights and shadows along that outline, and shapes of every kind in one `Glass` fuse with each other like drops:
+
+- `GlassShape::new(rect, corner)`: a rounded rectangle, the cheapest kind.
+- `GlassShape::ellipse(rect)`: a true ellipse.
+- `GlassShape::polygon(&points, rounding)`: any closed polygon, convex or not, with rounded corners. `regular_polygon(rect, sides, rounding)` and `star(rect, arms, inner, rounding)` make the usual ones. `polygon_in(rect, points, rounding)` takes points in the unit square of `rect` in an `Arc`, so the shape moves and grows with `rect` and painting it allocates nothing.
+- `GlassShape::path(&points, width)` and `segment(a, b, width)`: a pill along a line.
+- `GlassShape::icon(rect, icon)`: any icon of the built in set. Filled ones such as `Icon::Heart` look best.
+- `GlassShape::mask(rect, mask)`: a distance field made once from an alpha image (`ctx.add_glass_mask`), a vector path in SVG syntax (`ctx.add_glass_path`) or text (`ctx.add_glass_text`). Use it for logos and glass lettering. `mask.fit(rect)` keeps its aspect ratio.
+
+```rust
+use rust_glass::prelude::*;
+
+#[derive(Default)]
+struct Logo {
+    word: Option<GlassMask>,
+}
+
+impl Logo {
+    fn show(&mut self, ctx: &mut Context) {
+        // Fields are made once and kept.
+        let word = *self
+            .word
+            .get_or_insert_with(|| ctx.add_glass_text("Glass", &TextStyle::new(120.0).weight(Weight::Bold)));
+        let r = rect(40.0, 40.0, 160.0, 160.0);
+        let shapes = vec![
+            GlassShape::star(r, 5, 0.5, 8.0),
+            // Close enough to fuse with the star.
+            GlassShape::ellipse(r.translate(vec2(150.0, 30.0)).shrink(20.0)),
+            GlassShape::icon(r.translate(vec2(320.0, 0.0)), Icon::Heart),
+        ];
+        let mut glass = Glass::group(shapes, Material::CLEAR).fuse(24.0);
+        ctx.prepare_glass(Id::new("logo"), &mut glass, false);
+        let lettering = Glass::group(
+            vec![GlassShape::mask(word.fit(rect(40.0, 230.0, 480.0, 140.0)), word)],
+            Material::CLEAR,
+        );
+        let mut p = ctx.painter(0, Rect::EVERYTHING);
+        p.glass(&glass);
+        p.glass(&lettering);
+    }
+}
+```
+
+Rounded rectangles cost what they always did. The other kinds cost a little more where they are drawn: a polygon about as much per corner as a rectangle, a mask one texture lookup. Their inside is never drawn at half resolution. A mask is computed on the CPU when it is made (a few milliseconds) and stays in memory for the life of the context, so make masks once, not every frame. The Material Lab of the showcase has a shape picker for its lens.
+
 ## Custom painting and your own widgets
 
 `ui.painter()` draws into the current region. A widget is a struct with a `ui` method:
